@@ -1,0 +1,74 @@
+{
+ "sequential_runs": 21000,
+ "confidence": 0.98,
+ "by_mc_seed": {
+  "n": 23,
+  "min": 2.586206896551724,
+  "p25": 2.8826355525051475,
+  "median": 2.9808374733853795,
+  "p75": 3.113417346182357,
+  "max": 3.3227848101265822,
+  "ratio": 1.2848101265822784,
+  "harmonic": 2.989416352045553
+ },
+ "by_instance_order": {
+  "n": 8,
+  "min": 1.171875,
+  "p25": 3.3997682363508055,
+  "median": 3.6442852367486696,
+  "p75": 4.50389321468298,
+  "max": 5.029940119760479,
+  "ratio": 4.292215568862275,
+  "harmonic": 3.02158273381295
+ },
+ "orders": [
+  {
+   "order": 1,
+   "runs": 4495,
+   "speedup": 4.671857619577308,
+   "correct": true
+  },
+  {
+   "order": 2,
+   "runs": 6240,
+   "speedup": 3.3653846153846154,
+   "correct": true
+  },
+  {
+   "order": 3,
+   "runs": 4175,
+   "speedup": 5.029940119760479,
+   "correct": false
+  },
+  {
+   "order": 4,
+   "runs": 5250,
+   "speedup": 4.0,
+   "correct": true
+  },
+  {
+   "order": 5,
+   "runs": 17920,
+   "speedup": 1.171875,
+   "correct": true
+  },
+  {
+   "order": 6,
+   "runs": 5780,
+   "speedup": 3.633217993079585,
+   "correct": true
+  },
+  {
+   "order": 7,
+   "runs": 5745,
+   "speedup": 3.6553524804177546,
+   "correct": true
+  },
+  {
+   "order": 8,
+   "runs": 5995,
+   "speedup": 3.5029190992493744,
+   "correct": true
+  }
+ ]
+}

@@ -1082,6 +1082,29 @@ orden aleatorio existe para capturar.
 `paired_t` e `impute_prior="best"` quedan en el paquete, apagados y con test, pero
 **medidos como sin efecto en BR**: no son la respuesta a nada conocido hoy.
 
+#### De qué depende realmente el speedup
+
+El estudio de variabilidad (23 semillas) varía la **semilla Monte Carlo** sobre un
+orden de instancias fijo. Las réplicas de calibración varían el **orden**. Un usuario
+con un benchmark enfrenta la segunda fuente, no la primera:
+
+| fuente de variación | n | min | mediana | max | rango |
+|---|---:|---:|---:|---:|---:|
+| semilla Monte Carlo (orden fijo) | 23 | 2.59× | 2.98× | 3.32× | 1.28× |
+| **orden de instancias** | 8 | **1.17×** | 3.64× | **5.03×** | **4.29×** |
+
+La media armónica coincide (2.99× y 3.02×), así que **el ~3× se sostiene como
+promedio sobre muchos benchmarks**. Pero para una corrida única el intervalo honesto
+es 1.2×–5×, no 2.6×–3.3×: el estudio de semillas subestimaba la dispersión por un
+factor de tres. Reportar ambas fuentes por separado; la que le importa al lector es
+la del orden.
+
+Observación no concluyente: a 0.98 la corrida incorrecta es la más rápida de las ocho
+en **ambos** brazos (`prefix` y `auto`), lo que sugeriría que un speedup alto es
+sospechoso. Pero a 0.8 con `prefix` las incorrectas fueron mayormente las *lentas*
+(puestos 8, 7, 6 de 8), y un test de permutación sobre las 40 corridas da **p = 0.12**.
+No hay evidencia suficiente; hace falta más n para decidirlo.
+
 #### El mismo contraste a `confidence=0.98`
 
 `runs/launch_calib_auto.sh`, mismos 8 órdenes. **Empate en corrección: 7/8 los dos**

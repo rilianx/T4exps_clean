@@ -201,6 +201,26 @@ footer{border-top:1px solid var(--rule);padding-top:24px;
   </figure>
 </section>
 
+<!-- ===================== FUENTES DEL SPEEDUP ===================== -->
+<section id="sec-spd">
+  <div class="head">
+    <p class="eyebrow">Qué hace variar el ahorro · runs/speedup_sources.json</p>
+    <h2>El orden de las instancias manda</h2>
+    <p>El estudio de variabilidad de abajo varía la semilla del Monte Carlo sobre un
+       orden de instancias <em>fijo</em>. Un usuario con un benchmark enfrenta la otra
+       fuente: <strong>qué orden le tocó</strong>. Las dos, medidas por separado a
+       <code>confidence = 0.98</code>.</p>
+  </div>
+  <figure>
+    <div class="plot"><div class="plot-host">
+      <svg id="c-spd" viewBox="0 0 980 260" role="img"
+           aria-label="Dispersión del speedup según la fuente de variación"></svg>
+      <div class="tip" id="tip-spd"></div>
+    </div></div>
+    <figcaption id="cap-spd"></figcaption>
+  </figure>
+</section>
+
 <!-- ===================== VARIABILIDAD ===================== -->
 <section id="sec-var">
   <div class="head">
@@ -1020,6 +1040,58 @@ function tipFor(host, tip) {
   document.getElementById("cap-arms").innerHTML = bad.length
     ? `Sobreconfianza detectable sólo en ${bad.join(", ")} (fila naranja). Cambiar la política de selección de <code>prefix</code> a <code>auto</code> la elimina; cambiar el prior de imputación de <code>mean</code> a <code>best</code> no cambia nada — de hecho da resultados idénticos en 6 de los 8 órdenes. <strong>La miscalibración estaba en la selección, no en el posterior.</strong>`
     : `Ningún brazo muestra sobreconfianza detectable a este n.`;
+})();
+
+/* ---------- 1i. fuentes del speedup ---------- */
+(function () {
+  const S = DATA.speedup_sources, sec = document.getElementById("sec-spd");
+  if (!S || !S.by_mc_seed || !S.by_instance_order) { sec.hidden = true; return; }
+  const svg = document.getElementById("c-spd");
+  const T = tipFor(svg.parentElement, document.getElementById("tip-spd"));
+  const W = 980, H = 260, L = 200, R = 60, TP = 34, B = 58;
+  const pw = W - L - R;
+  const rows = [["semilla Monte Carlo (orden fijo)", S.by_mc_seed, C.s1],
+                ["orden de instancias", S.by_instance_order, C.s2]];
+  const lo = 1, hi = Math.ceil(Math.max(...rows.map(r => r[1].max)) * 1.05);
+  const X = v => L + ((v - lo) / (hi - lo)) * pw;
+  for (let v = 1; v <= hi; v += 1) {
+    svg.appendChild(el("line", { x1: X(v), x2: X(v), y1: TP - 8, y2: TP + 118, class: "grid" }));
+    const t = el("text", { x: X(v), y: TP + 140, class: "tick", "text-anchor": "middle" });
+    t.textContent = v + "×"; svg.appendChild(t);
+  }
+  const ax = el("text", { x: L, y: TP + 164, class: "axname" });
+  ax.textContent = "speedup frente a las 21 000 del barrido secuencial"; svg.appendChild(ax);
+  rows.forEach(([name, g, col], i) => {
+    const y = TP + 24 + i * 62;
+    const lb = el("text", { x: L - 16, y: y + 4, class: "dlabel", "text-anchor": "end" });
+    lb.textContent = name; svg.appendChild(lb);
+    const nb = el("text", { x: L - 16, y: y + 20, class: "note", "text-anchor": "end" });
+    nb.textContent = `n = ${g.n} · rango ${g.ratio.toFixed(2)}×`; svg.appendChild(nb);
+    svg.appendChild(el("line", { x1: X(g.min), x2: X(g.max), y1: y, y2: y, stroke: col, "stroke-width": 2, opacity: .45, "stroke-linecap": "round" }));
+    svg.appendChild(el("rect", { x: X(g.p25), y: y - 11, width: Math.max(X(g.p75) - X(g.p25), 3), height: 22, fill: col, opacity: .22, rx: 4 }));
+    [["min", g.min], ["max", g.max]].forEach(([, v]) =>
+      svg.appendChild(el("line", { x1: X(v), x2: X(v), y1: y - 8, y2: y + 8, stroke: col, "stroke-width": 2 })));
+    svg.appendChild(el("circle", { cx: X(g.median), cy: y, r: 6, fill: col, stroke: "var(--surface)", "stroke-width": 2 }));
+    const hit = el("rect", { x: X(g.min) - 8, y: y - 16, width: X(g.max) - X(g.min) + 16, height: 32, fill: "transparent" });
+    hit.addEventListener("mousemove", e => T.show(e, `<b>${name}</b><br>n = ${g.n}<br>min ${g.min.toFixed(2)}× · mediana ${g.median.toFixed(2)}× · max ${g.max.toFixed(2)}×<br>rango ${g.ratio.toFixed(2)}× · armónica ${g.harmonic.toFixed(2)}×`));
+    hit.addEventListener("mouseleave", () => T.hide()); svg.appendChild(hit);
+    ["min", "max"].forEach(k => {
+      const t = el("text", { x: X(g[k]) + (k === "min" ? -8 : 8), y: y - 16, class: "note", "text-anchor": k === "min" ? "end" : "start", fill: col });
+      t.textContent = g[k].toFixed(2) + "×"; svg.appendChild(t);
+    });
+  });
+  // puntos por orden, sobre la fila de abajo
+  (S.orders || []).forEach(o => {
+    const y = TP + 24 + 62;
+    const c = el("circle", { cx: X(o.speedup), cy: y + 20, r: 4, fill: o.correct ? C.s2 : "var(--ink)", opacity: o.correct ? .7 : 1 });
+    c.addEventListener("mousemove", e => T.show(e, `<b>orden ${o.order}</b><br>${o.runs} ejecuciones · ${o.speedup.toFixed(2)}×<br>${o.correct ? "correcta" : "<b>incorrecta</b>"}`));
+    c.addEventListener("mouseleave", () => T.hide()); svg.appendChild(c);
+  });
+  document.getElementById("cap-spd").innerHTML =
+    `Caja: cuartiles; punto: mediana; extremos: mínimo y máximo. Abajo, un punto por orden (negro = respuesta incorrecta). ` +
+    `<strong>Las medias armónicas coinciden (${S.by_mc_seed.harmonic.toFixed(2)}× y ${S.by_instance_order.harmonic.toFixed(2)}×)</strong>, así que el ~3× se sostiene como promedio sobre muchos benchmarks; ` +
+    `pero para una corrida única el intervalo honesto es ${S.by_instance_order.min.toFixed(1)}×–${S.by_instance_order.max.toFixed(1)}×, no ${S.by_mc_seed.min.toFixed(1)}×–${S.by_mc_seed.max.toFixed(1)}×. ` +
+    `El estudio de semillas subestima la dispersión por un factor de tres.`;
 })();
 
 /* ---------- 1c. ablacion ---------- */

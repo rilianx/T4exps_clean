@@ -277,6 +277,15 @@ fewer executions than the sequential sweep, never losing the compass; the
 original engine's 6–89× speed-ups occurred only in runs that stopped on the
 wrong answer.
 
+**What the speed-up depends on (0.3.0).** Two sources of variation, measured
+separately at `confidence=0.98` on BR: varying the Monte Carlo seed over a *fixed*
+instance order gives 2.59×–3.32× (23 replicas, 1.28× spread); varying the
+**instance order** gives 1.17×–5.03× (8 replicas, **4.29× spread**). The harmonic
+means agree (2.99× and 3.02×), so ~3× holds as an average over many benchmarks —
+but for a single run the honest interval is 1.2×–5.0×. A seed study understates the
+spread by a factor of three; report the order-to-order variation, that is the one a
+user faces. See `runs/speedup_sources.json`.
+
 **Calibration (0.3.0).** Randomising the *instance order* per replica — not the
 Monte Carlo seed, which leaves every replica looking at the same prefix — and
 testing the reported likelihoods as a Poisson-binomial (expected successes =
