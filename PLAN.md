@@ -1082,6 +1082,40 @@ orden aleatorio existe para capturar.
 `paired_t` e `impute_prior="best"` quedan en el paquete, apagados y con test, pero
 **medidos como sin efecto en BR**: no son la respuesta a nada conocido hoy.
 
+#### La dificultad está oculta: qué puede y qué no puede hacer el framework
+
+Para T4exps las instancias son un conjunto sin estructura salvo el nombre del
+archivo; la dificultad sólo se conoce **después** de evaluar, así que estratificar
+por dificultad exigiría gastar justo el presupuesto que se quiere ahorrar. Lo único
+que el framework elige es el **ordenamiento**. Medido sobre el oráculo con
+200 órdenes por celda, para la comparación decisiva de γ (verdad
++0.0242 pp, sd 0.3649) — `runs/build_order_variance.py`:
+
+| orden | N | sesgo | sd observada | sd iid | P(signo equivocado) |
+|---|---:|---:|---:|---:|---:|
+| estratificado | 158 | +0.0009 | **0.0235** | 0.0290 | **0.28** |
+| shuffle | 158 | -0.0013 | 0.0278 | 0.0290 | 0.34 |
+| estratificado | 300 | -0.0009 | 0.0175 | 0.0211 | 0.28 |
+| shuffle | 300 | -0.0020 | 0.0188 | 0.0211 | 0.33 |
+
+Tres conclusiones:
+
+1. **No hay sesgo.** Los dos ordenamientos dan prefijos centrados en la verdad
+   (|sesgo| ≤ 0.002 pp): el prefijo es una muestra honesta del benchmark.
+2. **La estratificación cumple**: ~17% menos varianza que un shuffle plano a N=158,
+   y baja P(signo equivocado) de 0.34 a 0.28. El README lo afirmaba sin número; ahora
+   lo tiene. (Ambas quedan por debajo de la sd iid por la corrección de población
+   finita.)
+3. **Lo que queda es irreducible.** Con 158 instancias, la probabilidad de que el
+   prefijo apunte al lado equivocado en una diferencia de 0.024 pp con sd 0.36 es
+   28%, y ninguna reordenación sin información de dificultad la baja.
+
+Por lo tanto **la dispersión del speedup (1.2×–5×) es una propiedad del problema, no
+un defecto**: en algunos órdenes la respuesta se aclara con 15 instancias y en otros
+con 800. El motor no yerra por un fallo del modelo, sino en la fracción de veces que
+su propia likelihood admite — que es lo que la calibración con órdenes aleatorios
+verifica. Lo que faltaba no era un arreglo sino reportar la varianza correcta.
+
 #### De qué depende realmente el speedup
 
 El estudio de variabilidad (23 semillas) varía la **semilla Monte Carlo** sobre un
