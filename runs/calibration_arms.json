@@ -490,12 +490,12 @@
   {
    "arm": "auto / mean",
    "level": 0.98,
-   "n": 8,
-   "correct": 7,
-   "expected": 7.865,
-   "p_value": 0.12730556668696585,
-   "runs": 6950.0,
-   "reals": 46.375,
+   "n": 14,
+   "correct": 13,
+   "expected": 13.76,
+   "p_value": 0.21505225619088347,
+   "runs": 8501.42857142857,
+   "reals": 239.85714285714286,
    "wrong": [
     "o3"
    ],
@@ -603,6 +603,84 @@
       0.01
      ],
      "misses": 17
+    },
+    {
+     "order": 10,
+     "runs": 5500,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 520
+    },
+    {
+     "order": 11,
+     "runs": 7270,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 661
+    },
+    {
+     "order": 12,
+     "runs": 17780,
+     "L": 0.99,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 405
+    },
+    {
+     "order": 13,
+     "runs": 5330,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 27
+    },
+    {
+     "order": 14,
+     "runs": 9180,
+     "L": 0.9825,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 159
+    },
+    {
+     "order": 15,
+     "runs": 18360,
+     "L": 0.9825,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 1215
     }
    ]
   }

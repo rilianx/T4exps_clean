@@ -201,6 +201,28 @@ footer{border-top:1px solid var(--rule);padding-top:24px;
   </figure>
 </section>
 
+<!-- ===================== CONVERGENCIA POR ORDEN ===================== -->
+<section id="sec-cvo">
+  <div class="head">
+    <p class="eyebrow">Una línea por orden de instancias · confidence 0.98 · runs/conv_orders_0.98.json</p>
+    <h2>Convergencia según el orden que te toque</h2>
+    <p>El otro gráfico de convergencia varía la semilla del Monte Carlo sobre un orden
+       fijo. Éste varía el <strong>orden</strong>, que es lo que un usuario no elige.
+       Mismo motor, mismo umbral, mismos datos: lo único que cambia es en qué
+       secuencia se le presentan las instancias.</p>
+  </div>
+  <div class="readout" id="ro-cvo"></div>
+  <figure>
+    <div class="legend" id="lg-cvo"></div>
+    <div class="plot"><div class="plot-host">
+      <svg id="c-cvo" viewBox="0 0 980 400" role="img"
+           aria-label="Trayectorias de likelihood, una por orden de instancias"></svg>
+      <div class="tip" id="tip-cvo"></div>
+    </div></div>
+    <figcaption id="cap-cvo"></figcaption>
+  </figure>
+</section>
+
 <!-- ===================== FUENTES DEL SPEEDUP ===================== -->
 <section id="sec-spd">
   <div class="head">
@@ -1092,6 +1114,70 @@ function tipFor(host, tip) {
     `<strong>Las medias armónicas coinciden (${S.by_mc_seed.harmonic.toFixed(2)}× y ${S.by_instance_order.harmonic.toFixed(2)}×)</strong>, así que el ~3× se sostiene como promedio sobre muchos benchmarks; ` +
     `pero para una corrida única el intervalo honesto es ${S.by_instance_order.min.toFixed(1)}×–${S.by_instance_order.max.toFixed(1)}×, no ${S.by_mc_seed.min.toFixed(1)}×–${S.by_mc_seed.max.toFixed(1)}×. ` +
     `El estudio de semillas subestima la dispersión por un factor de tres.`;
+})();
+
+/* ---------- 1j. convergencia por orden ---------- */
+(function () {
+  const D = DATA.conv_orders, sec = document.getElementById("sec-cvo");
+  if (!D || !D.runs || !D.runs.length) { sec.hidden = true; return; }
+  const svg = document.getElementById("c-cvo");
+  const T = tipFor(svg.parentElement, document.getElementById("tip-cvo"));
+  const W = 980, H = 400, L = 58, R = 96, TP = 22, B = 66;
+  const pw = W - L - R, ph = H - TP - B;
+  const xmax = Math.ceil(Math.max(...D.runs.map(r => r.runs)) / 2000) * 2000;
+  const X = v => L + (v / xmax) * pw, Y = v => TP + (1 - v) * ph;
+  [0, .25, .5, .75, 1].forEach(v => {
+    svg.appendChild(el("line", { x1: L, x2: L + pw, y1: Y(v), y2: Y(v), class: "grid" }));
+    const t = el("text", { x: L - 10, y: Y(v) + 4, class: "tick", "text-anchor": "end" });
+    t.textContent = (v * 100) + "%"; svg.appendChild(t);
+  });
+  for (let v = 0; v <= xmax; v += 2000) {
+    const t = el("text", { x: X(v), y: TP + ph + 20, class: "tick", "text-anchor": "middle" });
+    t.textContent = v >= 1000 ? (v / 1000) + "k" : v; svg.appendChild(t);
+  }
+  svg.appendChild(el("line", { x1: L, x2: L + pw, y1: TP + ph, y2: TP + ph, class: "axis" }));
+  const ax = el("text", { x: L, y: TP + ph + 42, class: "axname" });
+  ax.textContent = "ejecuciones del solver"; svg.appendChild(ax);
+  svg.appendChild(el("line", { x1: L, x2: L + pw, y1: Y(D.level), y2: Y(D.level),
+    stroke: "var(--ink-3)", "stroke-width": 1, "stroke-dasharray": "4 4" }));
+  const th = el("text", { x: L + pw, y: Y(D.level) - 7, class: "note", "text-anchor": "end" });
+  th.textContent = "umbral " + D.level; svg.appendChild(th);
+  D.runs.forEach(r => {
+    const col = r.correct ? C.s3 : C.s2;
+    svg.appendChild(el("path", { fill: "none", stroke: col, "stroke-width": r.correct ? 1.3 : 2.2,
+      opacity: r.correct ? .55 : 1, "stroke-linejoin": "round",
+      d: r.history.map((q, i) => `${i ? "L" : "M"}${X(q[0])} ${Y(q[1])}`).join(" ") }));
+    const c = el("circle", { cx: X(r.runs), cy: Y(r.L), r: r.correct ? 4 : 6, fill: col,
+      stroke: "var(--surface)", "stroke-width": 2 });
+    c.addEventListener("mousemove", e => T.show(e,
+      `<b>orden ${r.order}</b> · ${r.correct ? "correcta" : "<b>INCORRECTA</b>"}<br>` +
+      `${r.runs} ejecuciones · ${r.speedup.toFixed(2)}×<br>L al parar ${(r.L * 100).toFixed(1)}%` +
+      (r.correct ? "" : `<br>output ${r.output.join(", ")}`)));
+    c.addEventListener("mouseleave", () => T.hide());
+    svg.appendChild(c);
+    if (!r.correct || r.speedup < 1.3) {
+      const lb = el("text", { x: X(r.runs) + 9, y: Y(r.L) + 4, class: "dlabel", fill: col });
+      lb.textContent = `o${r.order} · ${r.speedup.toFixed(1)}×`; svg.appendChild(lb);
+    }
+  });
+  const s2 = D.summary || {};
+  document.getElementById("ro-cvo").innerHTML = [
+    ["órdenes", D.n, ""], ["correctas", `${s2.correct}`, `/ ${D.n}`],
+    ["speedup mediano", (s2.median_speedup || 0).toFixed(2), "×"],
+    ["min – max", `${(s2.min || 0).toFixed(2)} – ${(s2.max || 0).toFixed(2)}`, "×"],
+    ["media armónica", (s2.harmonic || 0).toFixed(2), "×"],
+  ].map(([k, v, u]) => `<div class="cell"><span class="k">${k}</span><span class="v">${v}${u ? ` <small>${u}</small>` : ""}</span></div>`).join("");
+  document.getElementById("lg-cvo").innerHTML =
+    `<span class="lg"><i style="background:${C.s3}"></i>paró en la referencia</span>` +
+    `<span class="lg"><i style="background:${C.s2}"></i>paró en otra configuración</span>`;
+  const wrong = D.runs.filter(r => !r.correct).sort((a, b) => a.runs - b.runs);
+  const ranked = D.runs.slice().sort((a, b) => a.runs - b.runs);
+  const pos = wrong.map(r => ranked.indexOf(r) + 1);
+  document.getElementById("cap-cvo").innerHTML =
+    `El mismo experimento tarda entre ${Math.min(...D.runs.map(r => r.runs))} y ${Math.max(...D.runs.map(r => r.runs))} ejecuciones según el orden. ` +
+    (wrong.length ? `<strong>Las ${wrong.length} corridas incorrectas son las de los puestos ${pos.join(" y ")} en velocidad de ${D.n}</strong> — las más rápidas. ` +
+      `Tiene mecanismo: a umbral alto el motor sólo para cuando su prefijo se ve inequívoco, y un prefijo engañoso se ve tan limpio como uno representativo. ` +
+      `<strong>Una corrida llamativamente rápida merece desconfianza.</strong>` : "");
 })();
 
 /* ---------- 1c. ablacion ---------- */

@@ -1133,11 +1133,29 @@ es 1.2×–5×, no 2.6×–3.3×: el estudio de semillas subestimaba la dispersi
 factor de tres. Reportar ambas fuentes por separado; la que le importa al lector es
 la del orden.
 
-Observación no concluyente: a 0.98 la corrida incorrecta es la más rápida de las ocho
-en **ambos** brazos (`prefix` y `auto`), lo que sugeriría que un speedup alto es
-sospechoso. Pero a 0.8 con `prefix` las incorrectas fueron mayormente las *lentas*
-(puestos 8, 7, 6 de 8), y un test de permutación sobre las 40 corridas da **p = 0.12**.
-No hay evidencia suficiente; hace falta más n para decidirlo.
+#### Una corrida rápida merece desconfianza
+
+Con los órdenes 1–8 esto era una sospecha que dejé anotada como no concluyente
+(p = 0.12). Los órdenes 9–16 la confirmaron como predicción, no como pesca: a
+`confidence=0.98` las **dos** corridas incorrectas son los puestos **1 y 2 en
+velocidad de 15** (o16 a 8.88× y o3 a 5.03×; bajo azar, P = 1/105). Sobre las 48
+corridas de todos los brazos, permutación dentro de brazo: **p = 0.037**.
+
+El mecanismo es directo: a umbral alto el motor sólo para cuando su prefijo se ve
+inequívoco, y **un prefijo engañoso se ve tan limpio como uno representativo** — de
+hecho más, porque no muestra el conflicto que traería una muestra balanceada. Así que
+la velocidad no es sólo una medida de eficiencia: es también una señal de que el
+prefijo pudo haber resuelto la pregunta demasiado fácil.
+
+No es universal: a 0.8 con `prefix` las incorrectas fueron mayormente las *lentas*
+(puestos 8, 7, 6 de 8), porque esa política tiene además el modo de falla de la
+brújula apagada, que produce corridas largas y equivocadas. El patrón es propio del
+régimen de umbral alto, que es el que se usa.
+
+Consecuencia práctica para el paper y para el usuario: **reportar el speedup de una
+corrida única sin la distribución es engañoso, y un valor en la cola rápida debería
+disparar una verificación** (por ejemplo, continuar hasta un umbral mayor, o repetir
+con otro orden).
 
 #### El mismo contraste a `confidence=0.98`
 
