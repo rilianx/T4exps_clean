@@ -10,12 +10,15 @@ import glob, json, os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 REF = [4.0, 2.0, 0.4, 0.01]
 
-ARMS = [                                   # (etiqueta, patron, nivel)
-    ("prefix / mean", "stage3_replay_calr_solver_o{o}_c{c}_result.json", "0.8"),
-    ("auto / mean",   "stage3_replay_d5_mean_o{o}_c{c}_result.json",     "0.8"),
-    ("auto / best",   "stage3_replay_d5_best_o{o}_c{c}_result.json",     "0.8"),
-    ("prefix / mean", "stage3_replay_calr_solver_o{o}_c{c}_result.json", "0.98"),
-    ("auto / mean",   "stage3_calauto_o{o}_c{c}_result.json",            "0.98"),
+# Un brazo puede venir de varios prefijos de tag: la configuracion es la misma,
+# cambia solo la tanda en que se corrio (ordenes 1-8 vs 9-16).
+ARMS = [                                   # (etiqueta, patrones, nivel)
+    ("prefix / mean", ["stage3_replay_calr_solver_o{o}_c{c}_result.json"], "0.8"),
+    ("auto / mean",   ["stage3_replay_d5_mean_o{o}_c{c}_result.json",
+                       "stage3_calauto_o{o}_c{c}_result.json"],            "0.8"),
+    ("auto / best",   ["stage3_replay_d5_best_o{o}_c{c}_result.json"],     "0.8"),
+    ("prefix / mean", ["stage3_replay_calr_solver_o{o}_c{c}_result.json"], "0.98"),
+    ("auto / mean",   ["stage3_calauto_o{o}_c{c}_result.json"],            "0.98"),
 ]
 
 
@@ -32,15 +35,19 @@ def poisson_binomial_cdf(k, ps):
 
 def main():
     out = []
-    for label, pat, lev in ARMS:
-        rows = []
-        for o in range(1, 33):
-            f = os.path.join(HERE, pat.format(o=o, c=lev))
-            if os.path.exists(f):
-                d = json.load(open(f))
-                rows.append(dict(order=o, runs=d["runs"], L=d["likelihood"],
-                                 correct=d["output"] == REF, output=d["output"],
-                                 misses=d.get("misses", 0)))
+    for label, pats, lev in ARMS:
+        rows = []; seen = set()
+        for pat in pats:
+            for o in range(1, 33):
+                if o in seen:
+                    continue
+                f = os.path.join(HERE, pat.format(o=o, c=lev))
+                if os.path.exists(f):
+                    d = json.load(open(f)); seen.add(o)
+                    rows.append(dict(order=o, runs=d["runs"], L=d["likelihood"],
+                                     correct=d["output"] == REF, output=d["output"],
+                                     misses=d.get("misses", 0)))
+        rows.sort(key=lambda r: r["order"])
         if not rows:
             continue
         ok = sum(r["correct"] for r in rows); ps = [r["L"] for r in rows]
