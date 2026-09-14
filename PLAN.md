@@ -1042,7 +1042,7 @@ Ninguno de los cuatro arreglos de 0.2 ni el híbrido `auto` tocan esto. La medid
 éxito ya está montada: repetir esta misma calibración y ver la fracción subir hasta la
 diagonal.
 
-#### D5 resuelto: no era el posterior, era la política de selección
+#### D5, primera lectura (n=8): parecía resuelto — CORREGIDA MÁS ABAJO
 
 Hipótesis de partida (dos candidatos, ambos implementados y apagados por defecto):
 `PairedEstimatorT` (`"paired_t"`, `tau2` sorteado de su posterior inv-χ² con los df
@@ -1156,6 +1156,40 @@ Consecuencia práctica para el paper y para el usuario: **reportar el speedup de
 corrida única sin la distribución es engañoso, y un valor en la cola rápida debería
 disparar una verificación** (por ejemplo, continuar hasta un umbral mayor, o repetir
 con otro orden).
+
+#### D5 NO estaba resuelto: con n=16 la sobreconfianza es significativa
+
+La sección anterior concluyó, con n=8 por brazo, que la sobreconfianza venía de la
+política de selección y que el posterior estaba bien. **Era falta de poder.** Al
+duplicar las réplicas (órdenes 9–16) el cuadro se da vuelta:
+
+| nivel | brazo | n | aciertos | esperados (Σ L) | P(X ≤ obs) |
+|---|---|---:|---:|---:|---:|
+| 0.8 | `auto` / mean | 16 | 11 | 13.23 | 0.128 |
+| **0.98** | **`auto` / mean** | **16** | **13** | **15.73** | **0.002** |
+
+Tres tests independientes sobre el nivel 0.98: binomial exacta con el `p` más
+favorable al motor (0.980) da 0.0037; Poisson-binomial con las L reales, 0.0023; el
+IC de Wilson de la tasa observada, [0.570, 0.934], **excluye** el 0.983 prometido.
+
+**Y las tres corridas incorrectas son exactamente las tres más rápidas de las
+dieciséis** (puestos 1, 2 y 3; bajo azar P = 1/C(16,3) = 0.0018), con outputs
+distintos entre sí — `(8.0, 4.0, 0.1, 0.01)`, `(4.0, 1.0, 0.4, 0.01)` y
+`(4.0, 2.0, 0.3, 0.01)` — así que no es un modo de falla único sino el patrón
+general: parar temprano y equivocarse son la misma cosa.
+
+Lectura corregida: **el posterior es sobreconfiado, y la regla de parada amplifica el
+problema** seleccionando justo los momentos en que lo es. La sobreconfianza aparece
+sólo en la cola (0.98 sí, 0.8 no), que es donde la aproximación normal del nivel y el
+`tau2` plug-in se rompen. El cambio de `prefix` a `auto` mejoró la selección y el
+costo, pero **no arregla el posterior**; mi conclusión anterior de que sí lo hacía
+estaba basada en 8 réplicas.
+
+Esto reactiva `PairedEstimatorT` (`"paired_t"`), que sortea `tau2` de su posterior
+inv-χ² en vez de usarlo como plug-in: es exactamente el tipo de corrección que
+ensancha la cola. Antes lo medí sólo a 0.8 con n=8 (donde no hay efecto que detectar);
+ahora corre a 0.98 sobre los 16 órdenes (`runs/launch_calib_v3.sh t 1-16 0.98`).
+Se espera que cueste más ejecuciones: es el precio de una cola honesta.
 
 #### El mismo contraste a `confidence=0.98`
 

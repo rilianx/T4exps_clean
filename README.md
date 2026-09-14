@@ -292,17 +292,24 @@ but for a single run the honest interval is 1.2×–5.0×. A seed study understa
 spread by a factor of three; report the order-to-order variation, that is the one a
 user faces. See `runs/speedup_sources.json`.
 
-**Calibration (0.3.0).** Randomising the *instance order* per replica — not the
-Monte Carlo seed, which leaves every replica looking at the same prefix — and
-testing the reported likelihoods as a Poisson-binomial (expected successes =
-Σ Lᵢ, since L is a lower bound on P(correct)): with `impact_on="prefix"` the
-engine got 4/8 where 6.59 were expected (P = 0.036, real overconfidence); with
-the 0.3 default `impact_on="auto"`, 6/8 against 6.60 expected (P = 0.42, no
-evidence of overconfidence). The miscalibration came from the selection policy
-stopping before it had explored, not from the posterior. Two candidate posterior
-fixes — `estimator="paired_t"` (tau² drawn from its inverse-χ² posterior) and
-`impute_prior="best"` — are implemented, tested and off by default: both measured
-*no effect* on BR.
+**Calibration (0.3.0) — the likelihood is overconfident in the tail.** Randomise the
+*instance order* per replica (not the Monte Carlo seed, which leaves every replica
+looking at the same prefix) and test the reported likelihoods as a Poisson-binomial,
+expected successes = Σ Lᵢ. On BR with 16 orders: at `confidence=0.8`, 11/16 against
+13.23 expected (P = 0.13, not significant); at `confidence=0.98`, **13/16 against
+15.73 expected (P = 0.002)**, and the Wilson interval for the observed rate,
+[0.57, 0.93], excludes the 0.983 promised. So a reported 98 % is worth roughly 81 %
+here. The effect lives in the tail, where the normal approximation for the strategy
+level and the plug-in `tau²` break down.
+
+**A fast run deserves suspicion.** In those 16 runs the three wrong answers were
+*exactly the three fastest* (ranks 1–3 of 16; P = 1/C(16,3) = 0.0018), with three
+different wrong outputs. The mechanism is direct: at a high threshold the engine only
+stops once its prefix looks unambiguous, and a misleading prefix looks cleaner than a
+representative one. Treat an unusually large speed-up as a reason to verify, not to
+celebrate. `estimator="paired_t"`, which draws `tau²` from its inverse-χ² posterior
+instead of plugging it in, is the candidate fix under measurement; expect it to cost
+more executions.
 
 ---
 
