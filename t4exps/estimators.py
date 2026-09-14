@@ -246,6 +246,7 @@ class PairedEstimatorK2(PairedEstimatorLegacy):
 
 class PairedEstimatorK3(PairedEstimatorK2):
     tau2_posterior = False                  # True en PairedEstimatorT
+    sample_instance_effects = False         # True en PairedEstimatorB
     """The paired estimator.  Levels from the shared block (k >= 2), instance
     effects as shrunken residuals against those levels, residual variance by
     two-way ANOVA.  Fixes both defects of the legacy version.
@@ -293,11 +294,16 @@ class PairedEstimatorK3(PairedEstimatorK2):
         b_hat = np.where(seen, np.nan_to_num(raw_b) * lam, np.nan)
         tau2 = max(s_e2, 1e-12); known = np.isfinite(b_hat); b_sd = float(np.sqrt(s_b2))
         df = getattr(self, "_last_df", 1.0)
+        # sd del posterior de cada efecto de instancia observado (normal-normal)
+        b_post_sd = np.zeros(n)
+        b_post_sd[seen] = np.sqrt(lam[seen] * s_e2 / np.maximum(k[seen], 1))
         out = np.empty((m, nsims))
         for sim in range(nsims):
             if self.tau2_posterior:              # posterior t: tau2 | datos ~ df*s_e2 / chi2(df)
                 tau2 = max(df * s_e2 / rng.chisquare(df), 1e-12)
             b = np.empty(n); b[known] = b_hat[known]
+            if self.sample_instance_effects:
+                b[known] += rng.standard_normal(int(known.sum())) * b_post_sd[known]
             nu = int((~known).sum())
             if nu: b[~known] = rng.standard_normal(nu) * b_sd
             b_cum = np.concatenate(([0.0], np.cumsum(b)))
@@ -320,12 +326,36 @@ class PairedEstimatorT(PairedEstimatorK3):
     tau2_posterior = True
 
 
+class PairedEstimatorB(PairedEstimatorK3):
+    """K3, pero los efectos de instancia OBSERVADOS se sortean de su posterior
+    en vez de enchufarse como conocidos.
+
+    En cada simulacion el total de una estrategia incluye la suma de b sobre las
+    instancias que le faltan, `b_cum[n] - b_cum[c_i]`.  Con profundidades
+    IGUALES ese termino es identico para las dos y se cancela en la diferencia,
+    asi que da lo mismo tratarlo como conocido.  Con profundidades DESIGUALES no
+    se cancela: la diferencia arrastra la suma de b sobre las instancias
+    intermedias, y fijarla en b_hat declara certeza que no se tiene.
+
+    Medido sobre BR (runs/diag_posterior.py, 1154 comparaciones): con K3 la sd
+    del z real es 1.05 cuando las profundidades son parejas y 1.79 cuando
+    difieren mas de 5x -- o sea que los intervalos son casi 2x demasiado
+    angostos justo en el regimen que la ejecucion especulativa produce.
+
+    Posterior conjugado normal-normal: b_i | datos ~ N(lam_i * raw_b_i,
+    lam_i * s_e2 / k_i), con lam_i el mismo factor de encogimiento que ya se usa.
+    """
+    name = "paired_b"
+    sample_instance_effects = True
+
+
 PairedEstimator = PairedEstimatorK3          # the default "paired"
 
 ESTIMATORS = {
     "paired": PairedEstimatorK3,
     "paired_k3": PairedEstimatorK3,
     "paired_t": PairedEstimatorT,
+    "paired_b": PairedEstimatorB,
     "paired_k2": PairedEstimatorK2,
     "paired_legacy": PairedEstimatorLegacy,
     "independent": IndependentEstimator,

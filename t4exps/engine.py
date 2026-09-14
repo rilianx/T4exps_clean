@@ -82,6 +82,8 @@ class Engine:
         nsims_confirm: int | None = None,
         impact_on: str = "auto",
         impute_prior: str = "mean",
+        max_depth_ratio: float | None = None,
+        draw_depth_ratio: float | None = None,
     ):
         self.experiment = experiment
         instances = order_instances(instances, instance_order, family, seed)
@@ -139,6 +141,29 @@ class Engine:
         if impute_prior not in ("mean", "best"):
             raise ValueError("impute_prior must be 'mean' or 'best'")
         self.impute_prior = impute_prior
+        # max_depth_ratio: cota al desbalance de profundidad entre las estrategias
+        # candidatas.  El posterior pareado esta bien calibrado cuando las dos
+        # estrategias de una comparacion tienen datos comparables y se vuelve
+        # sobreconfiado cuando difieren mucho -- medido sobre BR con
+        # runs/diag_posterior.py: sd del z real 0.84 con profundidades parejas,
+        # 1.06 a 4x, 1.30 a 100x (y 1.79 en los estados reales de parada).  La
+        # especulacion fabrica ese desbalance por diseno, asi que acotarlo
+        # mantiene al modelo en el regimen donde es confiable.  None = sin cota
+        # (comportamiento de 0.3).
+        if max_depth_ratio is not None and max_depth_ratio < 1:
+            raise ValueError("max_depth_ratio must be >= 1")
+        self.max_depth_ratio = max_depth_ratio
+        # draw_depth_ratio: el motor evalua lo que quiera, pero el POSTERIOR solo
+        # usa hasta `ratio` veces la profundidad de la estrategia mas rezagada.
+        # Distinto de max_depth_ratio, que frena la evaluacion (y con ella la
+        # especulacion): aca la asignacion no cambia, cambia a que le cree el
+        # modelo.  Motivacion: runs/diag_posterior.py mide que el posterior esta
+        # calibrado con profundidades parejas (sd del z real 0.84-1.05) y se
+        # vuelve sobreconfiado cuando difieren mucho (1.30 controlado, 1.79 en
+        # los estados reales).  None = sin truncar (comportamiento de 0.3).
+        if draw_depth_ratio is not None and draw_depth_ratio < 1:
+            raise ValueError("draw_depth_ratio must be >= 1")
+        self.draw_depth_ratio = draw_depth_ratio
         self.verbose = verbose
         self.history: List[Snapshot] = []
         self._path_runs = 0
@@ -197,6 +222,7 @@ class Engine:
     def _draws(self, keys) -> Draws:
         evals = {k: self.runner.evals.get(k, []) for k in keys}
         evals = {k: v for k, v in evals.items() if v}
+        evals = truncate_to_ratio(evals, self.draw_depth_ratio)
         return self.estimator.draws(evals, self.n_instances, self.nsims, self.rng)
 
     ABORT = ("__abort__",)          # never equals a real output or checkpoint
@@ -281,9 +307,17 @@ class Engine:
             # With cost_aware=True both are divided by the strategy's mean
             # wall time: impact per second, not per execution.
             best_s, best_score, best_impact = None, (-1.0, -1.0), 0.0
-            for s in involved:
-                if self.runner.is_complete(s) or s.key not in draws.keys:
-                    continue
+            # candidatas: las incompletas que el estimador conoce
+            cands = [s for s in involved
+                     if not self.runner.is_complete(s) and s.key in draws.keys]
+            if self.max_depth_ratio is not None and cands:
+                # las que ya van muy por delante de la mas rezagada esperan
+                floor = min(self.runner.count(s) for s in cands)
+                cap = max(self.max_depth_ratio * max(floor, 1), self.nruns)
+                held = [s for s in cands if self.runner.count(s) <= cap]
+                if held:
+                    cands = held
+            for s in cands:
                 lo = draws.quantile(s.key, self.percentile)
                 hi = draws.quantile(s.key, 1 - self.percentile)
                 l_minus, o_minus = self._run_simulations(
@@ -364,6 +398,21 @@ class _ImputingSums(dict):
         v = float(self._mu + self._rng.standard_normal() * self._sd)
         self[key] = v
         return v
+
+
+def truncate_to_ratio(evals, ratio):
+    """Recorta cada prefijo a `ratio` veces el mas corto (None = no recorta).
+
+    Las evaluaciones extra de una estrategia muy adelantada siguen en el cache y
+    se vuelven utiles cuando las demas la alcanzan; lo unico que se limita es
+    cuanta ventaja de informacion puede tener una sola estrategia dentro de un
+    mismo posterior.
+    """
+    if ratio is None or not evals:
+        return evals
+    floor = min(len(v) for v in evals.values())
+    cap = max(int(ratio * floor), 2)
+    return {k: (v[:cap] if len(v) > cap else v) for k, v in evals.items()}
 
 
 def _hashable(x):
