@@ -84,6 +84,7 @@ class Engine:
         impute_prior: str = "mean",
         max_depth_ratio: float | None = None,
         draw_depth_ratio: float | None = None,
+        selection: str = "impact",
     ):
         self.experiment = experiment
         instances = order_instances(instances, instance_order, family, seed)
@@ -164,6 +165,21 @@ class Engine:
         if draw_depth_ratio is not None and draw_depth_ratio < 1:
             raise ValueError("draw_depth_ratio must be >= 1")
         self.draw_depth_ratio = draw_depth_ratio
+        # selection: como se elige que evaluar despues.
+        #   "impact" (0.3): la estrategia cuyo rango de valores mas puede mover
+        #     el estado creido.  Nada impide que lleve una estrategia a 1500
+        #     mientras su rival de comparacion sigue en 15 -- y ahi el posterior
+        #     pareado deja de estar calibrado (runs/diag_posterior.py).
+        #   "lucb": se elige la COMPARACION mas indecisa bajo los draws y se
+        #     avanzan sus dos lados a la par, como hacen los algoritmos de
+        #     identificacion del mejor brazo (LUCB, top-two).  El balance del par
+        #     en disputa sale gratis, que es justo la condicion que el modelo
+        #     necesita, sin forzar uniformidad global.
+        #   Medido en las corridas incorrectas del baseline: el par que decidio
+        #   mal estaba 6.0x, 6.4x y 15.4x desbalanceado; en las correctas, 1.1x.
+        if selection not in ("impact", "lucb"):
+            raise ValueError("selection must be 'impact' or 'lucb'")
+        self.selection = selection
         self.verbose = verbose
         self.history: List[Snapshot] = []
         self._path_runs = 0
@@ -358,6 +374,9 @@ class Engine:
                     f"depth={len(probable_state)} -> {best_s} (I={best_impact:.2f})"
                 )
 
+            if self.selection == "lucb":
+                best_s, best_impact = self._lucb_pick(ctx, draws), 1.0
+
             if best_s is None or likelihood >= self.confidence:
                 # either everything on the path is fully evaluated (exact), or
                 # the user asked to stop at a given degree of certainty
@@ -375,6 +394,35 @@ class Engine:
                     history=self.history,
                 )
             self.runner.run(best_s, self.batch)
+
+    def _lucb_pick(self, ctx, draws):
+        """La comparacion mas indecisa; de ella, el lado con menos datos.
+
+        Indecision = min(P(A>B), P(B>A)) bajo los draws: 0.5 es un empate total,
+        0 es una comparacion ya resuelta.  Avanzar el lado rezagado empareja el
+        par, que es la condicion bajo la cual el posterior esta calibrado; si ya
+        estan parejos, avanza cualquiera de los dos y el siguiente paso avanza
+        al otro.
+        """
+        by_key = {s.key: s for s in ctx.seen}
+        best, best_unc = None, -1.0
+        for k1, k2 in ctx.pairs:
+            if k1 not in draws.keys or k2 not in draws.keys:
+                continue
+            s1, s2 = by_key.get(k1), by_key.get(k2)
+            if s1 is None or s2 is None:
+                continue
+            open_sides = [s for s in (s1, s2) if not self.runner.is_complete(s)]
+            if not open_sides:
+                continue
+            d = draws.sums[draws.keys.index(k1)] - draws.sums[draws.keys.index(k2)]
+            p = float((d > 0).mean())
+            unc = min(p, 1.0 - p)
+            if unc > best_unc:
+                # el lado rezagado primero: empareja el par
+                best_unc = unc
+                best = min(open_sides, key=lambda s: self.runner.count(s))
+        return best
 
     def _sequential_runs(self, involved: List[Strategy]) -> int:
         """How many runs a plain sequential execution would have needed."""

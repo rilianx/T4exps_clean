@@ -91,6 +91,10 @@ class Context:
     # decisions taken so far; the tuple of winners *is* the state of the run
     decisions: List[StrategyKey] = field(default_factory=list)
     seen: List[Strategy] = field(default_factory=list)
+    # cada comparacion ejecutada, como (perdedor_potencial, retador): lo que la
+    # seleccion LUCB necesita para saber QUE par esta en disputa, no solo que
+    # estrategias aparecieron
+    pairs: List[Tuple[StrategyKey, StrategyKey]] = field(default_factory=list)
     checkpoints: List[Tuple[StrategyKey, ...]] = field(default_factory=list)
 
     def state(self) -> Tuple[StrategyKey, ...]:
@@ -146,6 +150,8 @@ def best_strategy(s1: Strategy, s2: Strategy) -> Strategy:
 
     ctx.decisions.append(winner.key)
     ctx.checkpoints.append(ctx.state())
+    if s1.key != s2.key:
+        ctx.pairs.append((s1.key, s2.key))
     return winner
 
 
