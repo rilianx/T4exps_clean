@@ -1,0 +1,439 @@
+{
+ "ref": [
+  4.0,
+  2.0,
+  0.4,
+  0.01
+ ],
+ "levels": {
+  "0.9": {
+   "n": 16,
+   "correct": 12,
+   "rows": [
+    {
+     "order": 1,
+     "runs": 1645,
+     "L": 0.93,
+     "correct": false,
+     "output": [
+      4.0,
+      2.0,
+      0.3,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 2,
+     "runs": 5205,
+     "L": 0.9075,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 3,
+     "runs": 1550,
+     "L": 0.9075,
+     "correct": false,
+     "output": [
+      4.0,
+      2.0,
+      0.3,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 4,
+     "runs": 4975,
+     "L": 0.925,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 5,
+     "runs": 7815,
+     "L": 0.9275,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 6,
+     "runs": 2930,
+     "L": 0.905,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 7,
+     "runs": 2895,
+     "L": 0.92,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 8,
+     "runs": 5445,
+     "L": 0.905,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 9,
+     "runs": 4525,
+     "L": 0.9225,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 10,
+     "runs": 3700,
+     "L": 0.9025,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 11,
+     "runs": 4995,
+     "L": 0.9225,
+     "correct": false,
+     "output": [
+      4.0,
+      2.0,
+      0.3,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 12,
+     "runs": 4520,
+     "L": 0.9,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 40
+    },
+    {
+     "order": 13,
+     "runs": 5080,
+     "L": 0.9275,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 14,
+     "runs": 8595,
+     "L": 0.9475,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 25
+    },
+    {
+     "order": 15,
+     "runs": 6075,
+     "L": 0.9075,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 34
+    },
+    {
+     "order": 16,
+     "runs": 1365,
+     "L": 0.91,
+     "correct": false,
+     "output": [
+      8.0,
+      4.0,
+      0.1,
+      0.01
+     ],
+     "misses": 24
+    }
+   ]
+  },
+  "0.95": {
+   "n": 16,
+   "correct": 12,
+   "rows": [
+    {
+     "order": 1,
+     "runs": 4070,
+     "L": 0.955,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 2,
+     "runs": 6130,
+     "L": 0.96,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 3,
+     "runs": 3375,
+     "L": 0.9625,
+     "correct": false,
+     "output": [
+      4.0,
+      2.0,
+      0.3,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 4,
+     "runs": 5150,
+     "L": 0.965,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 142
+    },
+    {
+     "order": 5,
+     "runs": 8265,
+     "L": 0.95,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 56
+    },
+    {
+     "order": 6,
+     "runs": 3955,
+     "L": 0.9525,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 7,
+     "runs": 4895,
+     "L": 0.9525,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 8,
+     "runs": 5645,
+     "L": 0.9575,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 9,
+     "runs": 2210,
+     "L": 0.9525,
+     "correct": false,
+     "output": [
+      4.0,
+      1.0,
+      0.4,
+      0.01
+     ],
+     "misses": 282
+    },
+    {
+     "order": 10,
+     "runs": 5520,
+     "L": 0.9575,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 49
+    },
+    {
+     "order": 11,
+     "runs": 5070,
+     "L": 0.9525,
+     "correct": false,
+     "output": [
+      4.0,
+      2.0,
+      0.3,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 12,
+     "runs": 6120,
+     "L": 0.95,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 40
+    },
+    {
+     "order": 13,
+     "runs": 5130,
+     "L": 0.9575,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 14,
+     "runs": 8645,
+     "L": 0.95,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 25
+    },
+    {
+     "order": 15,
+     "runs": 6500,
+     "L": 0.9575,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 94
+    },
+    {
+     "order": 16,
+     "runs": 2925,
+     "L": 0.965,
+     "correct": false,
+     "output": [
+      8.0,
+      1.0,
+      0.1,
+      0.01
+     ],
+     "misses": 1301
+    }
+   ]
+  }
+ },
+ "prefix": "lvl{c}"
+}

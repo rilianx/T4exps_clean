@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Tabla de calibracion para un prefijo de tag: fraccion correcta vs L reportada, por umbral.
     aggregate_calib.py <prefijo> [--orders 1-8] [--levels 0.8,0.98] [--json salida.json]
-Busca runs/stage3_<prefijo>_o<o>_c<c>_result.json."""
+Busca runs/stage3_<prefijo>_o<o>_c<c>_result.json; si el prefijo trae {c}
+(p.ej. lvl{c}, tags lvl0.9_o4) el umbral va ahi y no como sufijo _c<c>."""
 import argparse, json, math, os, sys
 HERE=os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0,HERE)
 from status import compute, ORDER
@@ -12,7 +13,8 @@ out={}; print(f"[{a.prefix}]  {'conf':>5} {'n':>3} {'ok':>3} {'frac':>5} {'IC95'
 for c in levels:
     rows=[]
     for o in range(lo,hi+1):
-        f=f"{HERE}/stage3_{a.prefix}_o{o}_c{c}_result.json"
+        f=(f"{HERE}/stage3_{a.prefix.format(c=c)}_o{o}_result.json" if "{c}" in a.prefix
+           else f"{HERE}/stage3_{a.prefix}_o{o}_c{c}_result.json")
         if os.path.exists(f):
             d=json.load(open(f)); rows.append(dict(order=o,runs=d["runs"],L=d["likelihood"],correct=tuple(d["output"])==REF,output=d["output"],misses=d.get("misses",0)))
     n=len(rows); ok=sum(r["correct"] for r in rows)

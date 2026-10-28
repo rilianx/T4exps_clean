@@ -1249,6 +1249,60 @@ apaga; auto se queda con la estabilidad del prefijo y casi toda la ganancia. Spe
 2.91× → 3.30×. Candidato a default en 0.3 (pendiente hasta cerrar la calibración,
 que corre con el default actual). Datos en `runs/ab_impact.json`.
 
+#### Tres respuestas a D5: más niveles, truncar el posterior, LUCB
+
+Todas con `auto`/mean, `impute`, `paired`, órdenes aleatorios con semilla `100+o`, contra
+`oracle_extended.csv` con solver real cuando falta un par. Test: Poisson-binomial con
+las L reportadas, P(X ≤ aciertos observados).
+
+| brazo | conf | n | aciertos | esperados (Σ L) | P(X ≤ obs) | mediana ejec. | speedup mediano |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| `lvl0.9` | 0.90 | 16 | 12 | 14.67 | **0.039** | — | — |
+| `lvl0.95` | 0.95 | 16 | 12 | 15.30 | **0.004** | — | — |
+| `calauto` (base) | 0.98 | 16 | 13 | 15.73 | **0.002** | 5763 | 3.64× |
+| `dt2` (`draw_depth_ratio=2`) | 0.98 | 16 | 16 | 15.89 | 1.000 | 21388 | **0.98×** |
+| `dt4` (`draw_depth_ratio=4`) | 0.98 | 16 | 16 | 15.86 | 1.000 | 20915 | **1.00×** |
+| `lucb` (`selection="lucb"`) | 0.98 | 8 | 8 | 7.86 | 1.000 | 9420 | 2.31× |
+
+Medias de ejecuciones a 0.9 y 0.95: 4457 y 5225. Secuencial = 21 000.
+
+**Diagrama de confiabilidad: la sobreconfianza no depende del umbral.** La tasa de
+acierto observada se queda en 0.75–0.81 se pida 0.90, 0.95 o 0.98. Subir el umbral
+encarece la corrida pero no la hace más correcta, y la brecha entre lo prometido y lo
+logrado crece con el umbral (p = 0.039 → 0.004 → 0.002). Los fallos tampoco son
+independientes del umbral: los órdenes 3 y 16 fallan en los tres niveles, el 9 a 0.95
+y 0.98, el 11 a 0.9 y 0.95, y el 1 sólo a 0.9. La dificultad está en el
+orden de las instancias, no en el nivel. Se repite también lo de que una corrida
+rápida merece desconfianza: a 0.9 y a 0.95 las tres corridas más rápidas de 16 son
+incorrectas (la cuarta incorrecta queda 10.ª y 7.ª).
+
+**Truncar el posterior calibra, pero porque se come todo el speedup.** Con
+`draw_depth_ratio` 2 o 4 se aciertan 32/32 y se rompe la sobreconfianza, pero cada
+corrida evalúa unas 21 000 configuraciones, lo mismo que la secuencial (algunas la
+superan: hasta 25 230). La parada temprana desaparece; no es un arreglo, es apagar
+el método. Se descarta.
+
+**LUCB: 8/8 a 0.98, pagando ~1.6× la mediana del brazo base.** Pareado sobre los
+órdenes 1–8 contra `calauto`: LUCB arregla el único fallo (orden 3: 4175 incorrecta →
+12 605 correcta) y gana en costo sólo en el orden 5 (11 135 vs 17 920). Mediana
+9420 contra 5763 del brazo base en esos ocho órdenes. Tiene cola pesada hacia la
+secuencial: el orden 1 costó 19 145. Con n=8 un 8/8 no prueba calibración (IC95
+[0.68, 1.00]). **Es el único candidato vivo**, y el siguiente paso es extenderlo a
+los órdenes 9–16, que incluyen dos de los tres fallos del brazo base (9 y 16).
+
+Notas de procedencia:
+- 9 réplicas (`lvl0.9` órdenes 4, 5, 9, 10, 11 y 16; `lvl0.95` orden 11; `lucb`
+  órdenes 2 y 6) murieron la primera vez por `TimeoutExpired` a los 75 s bajo
+  sobresuscripción (B2). Se rehicieron con `replay.py --timeout 300`; la opción
+  existe desde `7c8769d` y su default sigue en 75 para que lo anterior se reproduzca.
+- `lucb` órdenes 2 y 6 se cortaron a mitad de camino y se relanzaron con `--jobs 7`.
+  Lo que ya habían pagado al solver quedó en `stage3_lucb_o{2,6}_c0.98_part1_evals.csv`,
+  que `build_oracle.py` sigue leyendo. Falta verificar que `--jobs` no cambie la
+  trayectoria.
+- Agregados en `runs/calibration_{lvl,dt2,dt4,lucb}.json`. `aggregate_calib.py`
+  acepta un prefijo con `{c}` para los tags que llevan el umbral dentro
+  (`'lvl{c}'`). El oráculo pasa a 54 418 pares y 131 estrategias.
+
 #### Integración al paquete (0.2.0)
 
 Los cuatro arreglos están en `t4exps/`: `estimator="paired"` es ahora el de dos

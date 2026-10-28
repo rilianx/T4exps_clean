@@ -1,0 +1,225 @@
+{
+ "ref": [
+  4.0,
+  2.0,
+  0.4,
+  0.01
+ ],
+ "levels": {
+  "0.98": {
+   "n": 16,
+   "correct": 16,
+   "rows": [
+    {
+     "order": 1,
+     "runs": 20515,
+     "L": 0.9825,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 214
+    },
+    {
+     "order": 2,
+     "runs": 19925,
+     "L": 0.9825,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 3,
+     "runs": 20265,
+     "L": 0.9875,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 109
+    },
+    {
+     "order": 4,
+     "runs": 20680,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 473
+    },
+    {
+     "order": 5,
+     "runs": 21785,
+     "L": 0.9925,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 1370
+    },
+    {
+     "order": 6,
+     "runs": 23625,
+     "L": 0.9825,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 3074
+    },
+    {
+     "order": 7,
+     "runs": 20425,
+     "L": 1.0,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 112
+    },
+    {
+     "order": 8,
+     "runs": 21485,
+     "L": 0.9975,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 790
+    },
+    {
+     "order": 9,
+     "runs": 24145,
+     "L": 1.0,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 1811
+    },
+    {
+     "order": 10,
+     "runs": 21995,
+     "L": 1.0,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 1453
+    },
+    {
+     "order": 11,
+     "runs": 21715,
+     "L": 0.9875,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 79
+    },
+    {
+     "order": 12,
+     "runs": 21150,
+     "L": 0.995,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 57
+    },
+    {
+     "order": 13,
+     "runs": 19960,
+     "L": 0.9975,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 44
+    },
+    {
+     "order": 14,
+     "runs": 19020,
+     "L": 0.99,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 15,
+     "runs": 20210,
+     "L": 1.0,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 0
+    },
+    {
+     "order": 16,
+     "runs": 23320,
+     "L": 0.985,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 1833
+    }
+   ]
+  }
+ },
+ "prefix": "dt4"
+}

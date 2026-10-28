@@ -7,8 +7,8 @@
  ],
  "levels": {
   "0.98": {
-   "n": 6,
-   "correct": 6,
+   "n": 8,
+   "correct": 8,
    "rows": [
     {
      "order": 1,
@@ -22,6 +22,19 @@
       0.01
      ],
      "misses": 144
+    },
+    {
+     "order": 2,
+     "runs": 7705,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 199
     },
     {
      "order": 3,
@@ -61,6 +74,19 @@
       0.01
      ],
      "misses": 123
+    },
+    {
+     "order": 6,
+     "runs": 6630,
+     "L": 0.98,
+     "correct": true,
+     "output": [
+      4.0,
+      2.0,
+      0.4,
+      0.01
+     ],
+     "misses": 66
     },
     {
      "order": 7,
