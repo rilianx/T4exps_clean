@@ -47,6 +47,8 @@ p.add_argument("--impact-on", default="auto", choices=["prefix","output","auto"]
 p.add_argument("--max-depth-ratio", type=float, default=None, help="cota al desbalance de profundidad entre candidatas (None = sin cota)")
 p.add_argument("--draw-depth-ratio", type=float, default=None, help="trunca los datos al construir el posterior (no frena la evaluacion)")
 p.add_argument("--selection", default="impact", choices=["impact","lucb"], help="lucb: avanza la comparacion mas indecisa, emparejando el par")
+p.add_argument("--timeout", type=float, default=75,
+               help="red de seguridad del harness por corrida (el limite real es el -t del solver)")
 p.add_argument("--honest", action="store_true",
                help="denominador de la likelihood = simulaciones intentadas")
 a = p.parse_args()
@@ -63,9 +65,9 @@ eng = Engine(make_experiment(30), inst, estimator=a.estimator, n_jobs=1,
              draw_depth_ratio=a.draw_depth_ratio, selection=a.selection,
              confidence=a.confidence, tolerance=a.tolerance, nsims=a.nsims,
              nruns=a.nruns, batch=a.batch, instance_order="file",
-             seed=a.seed, verbose=True, timeout=75)
+             seed=a.seed, verbose=True, timeout=a.timeout)
 eng.runner = OracleRunner(inst, oracle_csv=a.oracle, strict=not a.allow_solver,
-                          n_jobs=a.jobs if a.allow_solver else 1, timeout=75,
+                          n_jobs=a.jobs if a.allow_solver else 1, timeout=a.timeout,
                           csv_path=str(ROOT / "runs" / f"stage3_{a.tag}_evals.csv"),
                           echo_every=0)
 mode = "IMPUTE" if a.impute else "HONEST" if a.honest else "original"
