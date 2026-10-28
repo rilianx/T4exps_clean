@@ -8,7 +8,7 @@ run_one() { r=$1; o=$2; tag=dt${r}_o${o}_c0.98
   [ -f runs/stage3_${tag}_result.json ] && return 0
   $PY runs/replay.py --tag $tag --impute --estimator paired --impact-on auto \
      --draw-depth-ratio $r --confidence 0.98 --tolerance 0.0116 \
-     --seed $((100+o)) --order-seed $o --oracle runs/oracle_extended.csv \
+     --seed $((100+o)) --order-seed $o --timeout 300 --oracle runs/oracle_extended.csv \
      --allow-solver --jobs 2 > runs/stage3_${tag}.log 2>&1; }
 export -f run_one; export PY
 lo=${ORD%-*}; hi=${ORD#*-}

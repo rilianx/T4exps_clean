@@ -17,7 +17,13 @@ def take(path, label):
             seen.add(k); rows.append(r); n += 1
     src[label] = n; return hdr
 hdr = take(os.path.join(HERE, "stage3_exact_evals.csv"), "exacto")
-for f in sorted(glob.glob(os.path.join(HERE, "stage3_replay_*_solver_*_evals.csv"))):
+# Cualquier CSV de evaluaciones aporta: `take` ya filtra por status == "ok", que
+# son las que pago el solver de verdad (las servidas del cache van como "cache").
+# Antes esto miraba solo *_solver_*, asi que se perdian cientos de evaluaciones
+# reales por cada lote con otro nombre de tag.
+for f in sorted(glob.glob(os.path.join(HERE, "stage3_*_evals.csv"))):
+    if f.endswith("stage3_exact_evals.csv"):
+        continue
     take(f, os.path.basename(f))
 with open(out, "w", newline="") as fh:
     w = csv.DictWriter(fh, fieldnames=hdr); w.writeheader(); w.writerows(rows)
