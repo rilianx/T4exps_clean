@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Barrido secuencial completo en amd1: referencia y oraculo base del cluster.
 
-    python runs/amd1_sweep.py check  --jobs 15 ...   # ~7 min: jitter propio de amd1
+    python runs/amd1_sweep.py check  --jobs 15 ...   # ~14 min: jitter propio de amd1
     python runs/amd1_sweep.py sweep  --jobs 15 ...   # ~12 h: 14 estrategias x 1500
     python runs/amd1_sweep.py status                 # avance y medias
 
@@ -11,8 +11,12 @@ runs/amd1/ y NUNCA se mezclan con runs/stage3_* ni con oracle_extended.csv.
 `sweep` se reanuda solo: relanzar el mismo comando salta lo ya medido.  Un
 candado impide que dos procesos escriban a la vez.  Ninguna comparacion se
 decide con pares faltantes: si algo falla dos veces, para y lo dice.
+
+Reparto: solo se usan nucleos que asigno Slurm (la afinidad del proceso), uno
+para este script y uno FISICO por cada solver, fijo.  Si no alcanzan, aborta: no
+baja --jobs en silencio, porque otra carga puede dar otros valores.
 """
-import argparse, csv, fcntl, glob, hashlib, json, os, platform, shlex, statistics, subprocess, sys, threading, time
+import argparse, csv, fcntl, glob, hashlib, json, os, platform, queue, random, shlex, statistics, subprocess, sys, threading, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -24,7 +28,7 @@ from monitor import FIELDS
 from stage3_full import BIN, make_experiment
 
 OUT = ROOT / "runs" / "amd1"
-EVALS, CHECK, RESULT = OUT / "exact_evals.csv", OUT / "check_evals.csv", OUT / "exact_result.json"
+EVALS, RESULT = OUT / "exact_evals.csv", OUT / "exact_result.json"
 
 
 def theta_of(s): return ";".join(f"{k}={v}" for k, v in sorted(s.theta.items()))
@@ -45,6 +49,16 @@ def instances(limit=0):
     return inst[:limit] if limit else inst
 
 
+def physical_cores():
+    """Un hilo de hardware por nucleo fisico, entre los que asigno Slurm."""
+    cores = {}
+    for c in sorted(os.sched_getaffinity(0)):
+        try: sib = open(f"/sys/devices/system/cpu/cpu{c}/topology/thread_siblings_list").read().strip()
+        except OSError: sys.exit(f"no se puede leer la topologia de cpu{c}: no hay como garantizar un nucleo por solver")
+        cores.setdefault(sib, c)
+    return sorted(cores.values())
+
+
 class Solver:
     """Corre pares y los escribe a CSV con la instancia en su ruta canonica."""
 
@@ -57,6 +71,7 @@ class Solver:
         except OSError:
             sys.exit(f"otro proceso esta escribiendo {path}")
         self.w = csv.writer(self.fh)
+        self.cores = a.cores[1:a.jobs + 1]           # a.cores[0] es del script
         if new: self.w.writerow(FIELDS)
 
     def one(self, command, theta, pi):
@@ -66,7 +81,8 @@ class Solver:
             real = f"{os.path.join(self.a.inst_dir, os.path.basename(head))} {tail}"
         cmd = command.replace(BIN, self.a.bin, 1).format(
             INSTANCE=real, **dict(x.split("=") for x in theta.split(";")))
-        t0, value, status, detail = time.time(), None, "ok", ""
+        cpu = ",".join(map(str, sorted(os.sched_getaffinity(0))))      # la hereda el solver
+        t0, value, status, detail = time.time(), None, "ok", f"cpu={cpu}"
         try:
             p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=300)
             if p.returncode: status, detail = "RUNERROR", f"exit {p.returncode}: {p.stderr[:150]}"
@@ -82,7 +98,12 @@ class Solver:
         for _ in range(2):                          # un reintento para fallos sueltos
             todo = [x for x in pairs if x not in self.done]
             if not todo: return
-            with ThreadPoolExecutor(self.a.jobs) as ex:
+            # Cada hilo se fija a un nucleo libre y lanza un solver a la vez, que
+            # hereda esa afinidad: nunca hay dos solvers en el mismo nucleo.
+            free = queue.SimpleQueue()
+            for c in self.cores: free.put(c)
+            pin = lambda: os.sched_setaffinity(0, {free.get_nowait()})   # 0 = este hilo
+            with ThreadPoolExecutor(len(self.cores), initializer=pin) as ex:
                 list(ex.map(lambda x: self.one(command, *x), todo))
         bad = [x for x in pairs if x not in self.done]
         if bad:
@@ -90,27 +111,50 @@ class Solver:
 
 
 def banner(a):
+    """Verifica los nucleos, fija este script al primero e informa."""
+    aff = sorted(os.sched_getaffinity(0))
+    a.cores = physical_cores()
+    if len(a.cores) < a.jobs + 1:
+        sys.exit(f"hay {len(a.cores)} nucleos fisicos en la afinidad {aff} y hacen falta {a.jobs + 1} "
+                 f"({a.jobs} solvers + 1 para el script)")
+    os.sched_setaffinity(0, {a.cores[0]})
     model = next((l.split(":", 1)[1].strip() for l in open("/proc/cpuinfo") if l.startswith("model name")), "?")
     print(f"host={platform.node()}  cpu={model}  md5={hashlib.md5(open(a.bin,'rb').read()).hexdigest()}  "
-          f"jobs={a.jobs}  afinidad={sorted(os.sched_getaffinity(0))}", flush=True)
+          f"jobs={a.jobs}  afinidad={aff}\n  script en cpu {a.cores[0]}, solvers en {a.cores[1:a.jobs + 1]}", flush=True)
+
+
+def compare(name, x, y):
+    d = [y[k] - x[k] for k in x]
+    m, ch = statistics.mean(d), sum(v != 0 for v in d) / len(d)
+    print(f"{name}, {len(d)} pares: cambian {ch:.1%}  sesgo {m:+.4f} pp  sd {statistics.stdev(d):.4f}  "
+          f"max {max(map(abs, d)):.3f}", flush=True)
+    return ch, m
 
 
 def check(a):
-    """Repite los 200 pares de cluster_probe con la carga del barrido."""
+    """Dos pasadas ancladas de los 200 pares de cluster_probe, en distinto orden.
+
+    Decide la comparacion entre las dos pasadas.  La comparacion con la prueba
+    anterior (sin anclar) solo informa cuanto cambio el anclaje.
+    """
     banner(a)
     old = {}
     for f in glob.glob(str(ROOT / "runs" / "cluster_probe_s*.csv")):
         for r in csv.DictReader(open(f, newline="")):
             if r["status"] == "ok": old[r["theta"], r["instance"]] = float(r["value"])
-    CHECK.unlink(missing_ok=True)      # siempre se mide de nuevo
-    sol = Solver(a, CHECK)
-    command = make_command()
-    sol.run(command, sorted(old))
-    d = [sol.done[k] - v for k, v in old.items()]
-    m, sd, ch = statistics.mean(d), statistics.stdev(d), sum(x != 0 for x in d)
-    print(f"amd1 vs amd1, {len(d)} pares: cambian {ch} ({ch/len(d):.1%})  sesgo {m:+.4f} pp  sd {sd:.4f}  max {max(map(abs,d)):.3f}")
-    ok = ch / len(d) <= 0.15 and abs(m) <= 0.015
-    print("CHECK OK: lanzar sweep" if ok else "CHECK FALLA: la carga o la afinidad cambian el resultado; NO lanzar sweep")
+    command, runs = make_command(), []
+    for i in (1, 2):
+        path = OUT / f"check{i}_evals.csv"
+        path.unlink(missing_ok=True)       # siempre se mide de nuevo
+        pairs = sorted(old)
+        random.Random(i).shuffle(pairs)    # cada par cae en otro nucleo
+        sol = Solver(a, path)
+        sol.run(command, pairs)
+        runs.append(sol.done)
+    compare("sin anclar -> anclado (informativo)", old, runs[0])
+    ch, m = compare("anclado, pasada 1 -> 2 (decide)", *runs)
+    ok = ch <= 0.15 and abs(m) <= 0.015
+    print("CHECK OK: lanzar sweep" if ok else "CHECK FALLA: amd1 no se repite a si mismo; NO lanzar sweep")
     sys.exit(not ok)
 
 
