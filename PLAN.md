@@ -9,6 +9,9 @@ descubrir un tipo distinto de problema, y descubrirlos mezclados cuesta días.
 | 1. Plomería | ~1 hora (de las cuales ~2 min de CPU) | si el pipeline mide lo que creemos que mide |
 | 2. Estadística | ~70 min de CPU + análisis | si el estimador pareado es la historia del paper o una nota al pie |
 | 3. Experimento completo | ~26 h de reloj a 8 jobs | los números que van al paper |
+| 4. Cluster (amd1) | ~12 h de barrido + replays | si LUCB corrige la sobreconfianza (D5) con datos de otra máquina |
+
+**Estado al 2026-12-22: Etapa 4 en curso.** Ver [Etapa 4](#etapa-4--cluster-amd1-en-curso).
 
 Máquina: Xeon E5-2620 v4, 16 hilos. `n_jobs=8` deja margen; subir a 16 sobre un
 solver compute-bound con hyperthreading rinde poco.
@@ -1342,6 +1345,66 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
   con `--resume`, `ReadOnlyRunner`, `OracleRunner`), `replay.py`,
   `annotate_trajectory.py`, `diag_sims.py`, `estimators_fixed.py`,
   `purge_foreign_rows.py`, `viz_build.py` + dashboard publicado.
+
+## Etapa 4 — Cluster amd1 (en curso)
+
+Estado al 2026-12-22, 00:17 UTC. Todo está en la rama `claude/cluster-probe`; `main`
+sigue en `d9f2277`.
+
+**Decisión de Ignacio (2026-12-21): todo se corre en el cluster.** LUCB 9–16 no se
+corre en el Xeon. El cluster es un nodo, `amd1` (Ryzen 9 9950X, 16 núcleos físicos),
+con el mismo binario del Xeon (md5 `4c9b91d1…b6e0`).
+
+| paso | herramienta | estado |
+|---|---|---|
+| ¿amd1 equivale al Xeon? | `runs/cluster_probe.py` | hecho: **no** |
+| ¿amd1 se repite a sí mismo? | `runs/amd1_sweep.py check` | hecho: **sí** |
+| Barrido secuencial: referencia y oráculo de amd1 | `runs/amd1_sweep.py sweep` | **corriendo** (job 79), termina cerca de las 09:10 UTC del 22-12 |
+| Revisar referencia y tolerance | — | pendiente, antes de lanzar los replays |
+| Base y LUCB en los 16 órdenes | `runs/amd1_replay.py run` | listo y validado, sin lanzar |
+
+**amd1 no equivale al Xeon.** En 200 pares ya medidos cambia el 67.5 %, siempre hacia
+arriba, con sesgo +0.264 pp: con corte por reloj, una CPU más rápida busca más. Es unas
+10 veces la diferencia que decide γ en el Xeon (+0.024 pp). Por eso los datos de amd1
+viven en `runs/amd1/` y no se mezclan con `runs/stage3_*` ni con `oracle_extended.csv`,
+y amd1 necesita su propia referencia. El corrimiento de γ=0.4 − γ=0.3 fue +0.048 ± 0.040
+pp (error estándar): no alcanza para decir que la velocidad favorezca a una de las dos.
+
+**Anclado, amd1 es muy repetible.** Entre dos pasadas de los mismos 200 pares cambia el
+1.0 %, con sesgo −0.0001 pp. En el Xeon, sin anclar, 28 765 reevaluaciones dan 4.3 % de
+cambios, sesgo +0.001 pp, sd 0.048 pp y máximo 0.97 pp. Esa cifra reemplaza a la de
+2–3 % y 0.25 pp de más arriba, que salía de muestras chicas.
+
+**Reparto de núcleos.** Un solo trabajo de Slurm con 16 núcleos: 15 para el solver, un
+proceso fijo por núcleo físico, y 1 para el script. Si no alcanzan, aborta. La carga no
+se cambia entre corridas, porque podría cambiar los puntajes.
+
+**Diseño de los replays.** Los brazos son la base (`selection="impact"`) y LUCB, con
+órdenes 1–16, `confidence=0.98`, `tolerance=0.0116`, semilla `100+o` y el resto igual que
+en el Xeon. Hay una diferencia: `batch=15` en vez de 25, para no dejar núcleos parados.
+Los dos brazos son comparables entre sí, pero no idénticos en diseño a los del Xeon. Las
+32 réplicas corren juntas y comparten los pares medidos; cuando corre el solver, los
+cálculos se pausan.
+
+**Validación, con solver simulado.** Con `batch=25` y los datos del Xeon, `amd1_replay.py`
+reproduce el orden 7 iteración por iteración: 208/208 la base y 252/252 LUCB. También se
+probó cortar y retomar, y la parada cuando el solver falla.
+
+**Qué mirar cuando termine el job 79:**
+
+1. Si la referencia de amd1 sigue siendo `(4.0, 2.0, 0.4, 0.01)` y qué comparaciones son
+   estrechas.
+2. Si `tolerance=0.0116` sirve: se calculó con la dispersión del Xeon (sd de la
+   diferencia pareada 0.4476 pp). Se decide **antes** de correr los replays.
+
+**Qué se quiere responder.** En el Xeon la base acertó 13/16 a 0.98 (P = 0.002) y LUCB 8/8,
+pero en esos mismos ocho órdenes la base ya acertaba 7/8. Los 16 órdenes en amd1 comparan
+los dos brazos completos. Límites: 16/16 daría un IC95 de [0.81, 1.00], que no prueba un
+98 %, y es otra CPU con el mismo solver y las mismas instancias, no otro problema.
+
+**Para después:** evaluar varias estrategias a la vez. Hoy el motor elige una, reparte su
+lote entre los núcleos y espera a que termine. Cambia el algoritmo, así que va después de
+cerrar D5.
 
 ## Deuda de tests que este plan expone
 
