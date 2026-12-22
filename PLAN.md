@@ -1348,6 +1348,44 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
 
 ## Etapa 4 — Cluster amd1 (en curso)
 
+### CIERRE: el motor corregido acierta, pero una carrera simple cuesta menos (2026-12-22)
+
+**Job 82, posterior exacto, 16 órdenes, mismas semillas y configuración que el job 81.**
+
+| | base | base exacta | LUCB | LUCB exacto |
+|---|---:|---:|---:|---:|
+| aciertos | 10/16 | **16/16** | 14/16 | **16/16** |
+| IC95 | [0.39, 0.82] | [0.81, 1.00] | [0.64, 0.97] | [0.81, 1.00] |
+| P(X <= obs) | 2e-7 | 1.00 | 0.027 | 1.00 |
+| pérdida media / máxima (pp) | 0.0075 / 0.047 | 0 / 0 | 0.0121 / 0.097 | 0 / 0 |
+| ejecuciones, mediana | 7462 | 15 375 | 16 605 | 16 298 |
+| speedup mediano | 2.81x | 1.37x | 1.26x | 1.29x |
+
+- **D5 queda explicado por D6**: con el posterior exacto no se detecta sobreconfianza. 16/16 no prueba un 98 %
+  (el IC llega a 0.81), pero desaparecen los fallos de los dos brazos.
+- Corregir la base cuesta 1.63x más ejecuciones (mediana pareada; más cara en 13/16, p = 0.021). LUCB casi igual (1.04x),
+  y ya no aporta sobre la base (1.07x).
+
+**Comparación de corte**, criterio fijado antes: seguir solo si la base exacta ahorra >= 25 % frente a una carrera pareada
+simple con los mismos aciertos. Carrera: lotes de 30, para cuando la diferencia supera z errores estándar
+(`runs/carrera_simple.py`, `runs/cierre.py`; job 83 midió los 2120 pares que faltaban en el orden 16).
+
+| | aciertos, 16 órdenes | mediana | 200 órdenes |
+|---|---:|---:|---:|
+| base exacta | 16/16 | 15 375 | - |
+| carrera z = 3 | 15/16 | **10 275** | 199/200 |
+| carrera z = 2.5 | 15/16 | **9030** | 192/195 (5 sin datos) |
+
+La base exacta no ahorra: gasta 1.44x lo de la carrera z = 3 (mediana pareada; 1.45x en las medias). Es más barata en 5 de
+16 órdenes y mucho más variable (4725-25 170 contra 8730-11 460). El único fallo de la carrera, orden 16, elige
+`(4, 4, 0.4, 0.01)`, un empate con la referencia (pérdida 0.004 pp).
+
+**No se cumple el criterio: T4exps se cierra como algoritmo.** Límites: un problema, una grilla, 15 núcleos y costo medido
+en ejecuciones. No se probó con muchos núcleos, donde especular podría ahorrar tiempo de reloj.
+
+**Pendiente:** `estimator="paired"` sigue siendo el valor por defecto del paquete y tiene el sesgo de D6. El exacto está
+solo en `runs/estimator_exact.py`.
+
 ### D6: `paired` se sesga con profundidades desiguales (2026-12-22)
 
 Es D2 sin terminar de arreglar. `PairedEstimatorK3` promedia el nivel de cada estrategia sobre
