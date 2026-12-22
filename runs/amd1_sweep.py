@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Barrido secuencial completo en amd1: referencia y oraculo base del cluster.
 
-    python runs/amd1_sweep.py check  --jobs 15 ...   # ~14 min: jitter propio de amd1
-    python runs/amd1_sweep.py sweep  --jobs 15 ...   # ~12 h: 14 estrategias x 1500
+    python runs/amd1_sweep.py check  --jobs 15 ...   # ~3 min: jitter propio de amd1
+    python runs/amd1_sweep.py sweep  --jobs 15 ...   # ~2 h: 14 estrategias x 1500
     python runs/amd1_sweep.py status                 # avance y medias
 
-amd1 no es equivalente al Xeon (cluster_probe.py), asi que sus datos viven en
-runs/amd1/ y NUNCA se mezclan con runs/stage3_* ni con oracle_extended.csv.
+Solver: BSG con reparacion del pool (rilianx/bsg-repair, tag paper-code) a T
+segundos.  Es otro solver, otro tiempo y otra maquina que en la Etapa 3, asi que
+sus datos viven en OUT y NUNCA se mezclan con runs/stage3_*, oracle_extended.csv
+ni runs/amd1/ (el barrido del BSG antiguo a 30 s, cortado en 5655 pares).
 
 `sweep` se reanuda solo: relanzar el mismo comando salta lo ya medido.  Un
 candado impide que dos procesos escriban a la vez.  Ninguna comparacion se
@@ -27,7 +29,12 @@ from t4exps.core import Context, set_context
 from monitor import FIELDS
 from stage3_full import BIN, make_experiment
 
-OUT = ROOT / "runs" / "amd1"
+T = 5                                            # segundos de CPU por ejecucion
+FLAGS = ("--bl_trunc 1 --many_types 30 --fast_gen --vol_k 50 --repair_pool 200 --repair_k 3 --repair_remtop 400 "
+         "--repair_ins 800 --repair_order 1 --repair_exp --cand_time 1 --repair 1.8 --repair_adapt 2 --exp_clip "
+         "--exp_orders 3 --repair_both --min_fr_few 1.0 --unif_k 600 --unif_corners 4 --unif_hits 5 --unif_order 1 "
+         "--unif_multi")                         # las del paper (README de bsg-repair)
+OUT = ROOT / "runs" / f"amd1_repair_t{T}"
 EVALS, RESULT = OUT / "exact_evals.csv", OUT / "exact_result.json"
 
 
@@ -79,14 +86,16 @@ class Solver:
         if self.a.inst_dir:
             head, _, tail = pi.partition(" ")
             real = f"{os.path.join(self.a.inst_dir, os.path.basename(head))} {tail}"
-        cmd = command.replace(BIN, self.a.bin, 1).format(
+        cmd = command.replace(BIN, f"{self.a.bin} {FLAGS}", 1).format(
             INSTANCE=real, **dict(x.split("=") for x in theta.split(";")))
         cpu = ",".join(map(str, sorted(os.sched_getaffinity(0))))      # la hereda el solver
         t0, value, status, detail = time.time(), None, "ok", f"cpu={cpu}"
         try:
             p = subprocess.run(shlex.split(cmd), capture_output=True, text=True, timeout=300)
             if p.returncode: status, detail = "RUNERROR", f"exit {p.returncode}: {p.stderr[:150]}"
-            else: value = float(p.stdout.split()[-1])
+            else:
+                value = float(p.stdout.split()[-1])
+                if value <= 0: value, status, detail = None, "SINSOL", f"cpu={cpu}"
         except (subprocess.TimeoutExpired, ValueError, IndexError, OSError) as e:
             status, detail = type(e).__name__, str(e)[:150]
         with self.lock:
@@ -134,8 +143,8 @@ def compare(name, x, y):
 def check(a):
     """Dos pasadas ancladas de los 200 pares de cluster_probe, en distinto orden.
 
-    Decide la comparacion entre las dos pasadas.  La comparacion con la prueba
-    anterior (sin anclar) solo informa cuanto cambio el anclaje.
+    Decide la comparacion entre las dos pasadas.  La comparacion con el BSG
+    antiguo a 30 s en amd1 solo informa.
     """
     banner(a)
     old = {}
@@ -151,7 +160,7 @@ def check(a):
         sol = Solver(a, path)
         sol.run(command, pairs)
         runs.append(sol.done)
-    compare("sin anclar -> anclado (informativo)", old, runs[0])
+    compare("BSG antiguo 30 s -> este solver (informativo)", old, runs[0])
     ch, m = compare("anclado, pasada 1 -> 2 (decide)", *runs)
     ok = ch <= 0.15 and abs(m) <= 0.015
     print("CHECK OK: lanzar sweep" if ok else "CHECK FALLA: amd1 no se repite a si mismo; NO lanzar sweep")
@@ -164,7 +173,7 @@ def make_command():
     class Peek:
         def ensure_minimum_data(self, s): got.append(s.command); raise StopIteration
     set_context(Context(mode="predict", engine=Peek()))
-    try: make_experiment(30)()
+    try: make_experiment(T)()
     except StopIteration: pass
     finally: set_context(None)
     return got[0]
@@ -196,7 +205,7 @@ def sweep(a):
             return s1 if self.mean(s1) - self.mean(s2) >= -self.tolerance else s2
 
     set_context(Context(mode="predict", engine=Seq()))
-    try: out = make_experiment(30)()
+    try: out = make_experiment(T)()
     finally: set_context(None)
     RESULT.write_text(json.dumps(dict(output=list(out), n_instances=len(inst), tolerance=a.tolerance,
                                       path=path, comparisons=log), indent=1))

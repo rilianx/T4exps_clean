@@ -6,7 +6,7 @@
     python runs/amd1_replay.py report
 
 Cada replica (brazo, orden) es un proceso que corre el Engine y toma los puntajes
-de runs/amd1/.  Cuando a una le faltan pares, los pide y espera.  Cuando todas
+de OUT (amd1_sweep.py).  Cuando a una le faltan pares, los pide y espera.  Cuando todas
 esperan, o alguna lleva --patience segundos esperando, es el turno del solver: se
 PAUSAN las replicas que sigan calculando y corren 15 solvers, un nucleo fisico
 cada uno, igual que en el barrido.  Asi el calculo nunca compite con el solver, y
@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "runs"))
 from t4exps import Engine, order_instances
 from t4exps.runner import Runner
-from amd1_sweep import EVALS, OUT, RESULT, Solver, banner, load, make_command, theta_of
+from amd1_sweep import EVALS, OUT, RESULT, T, Solver, banner, load, make_command, theta_of
 from stage3_full import BIN, make_experiment
 
 REPLAY, LOGS = OUT / "replay_evals.csv", OUT / "logs"
@@ -72,7 +72,7 @@ def replica(a, arm, o, table, conn):
         cfg = dict(estimator="paired", honest_likelihood=True, impute_missing=True, impact_on="auto",
                    selection=ARMS[arm], confidence=a.confidence, tolerance=a.tolerance,
                    nsims=400, nruns=15, batch=a.batch, seed=100 + o)
-        eng = Engine(make_experiment(30), inst, instance_order="file", verbose=True, **cfg)
+        eng = Engine(make_experiment(T), inst, instance_order="file", verbose=True, **cfg)
         eng.runner = AskRunner(inst, table, conn)
         t0 = time.time()
         res = eng.run()
