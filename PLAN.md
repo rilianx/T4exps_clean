@@ -1348,6 +1348,24 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
 
 ## Etapa 4 — Cluster amd1 (en curso)
 
+### Cambio de solver y de tiempo (2026-12-21, decisión de Ignacio)
+
+**Reemplaza al barrido del job 79**, cancelado con 5655 de ~21 000 pares (quedan en
+`runs/amd1/` del cluster, con copia en el servidor). Lo que sigue más abajo sobre el job 79
+y su `tolerance` es historia; el diseño de los replays se mantiene.
+
+- **Solver:** BSG con reparación del pool, rilianx/bsg-repair tag `paper-code`, md5
+  `49c263ca…b170`, con las opciones del README. Antes: BSG de 2021-22, md5 `4c9b91d1…b6e0`.
+- **Tiempo:** `-t 5` en vez de 30. **Datos:** `runs/amd1_repair_t5/`, sin mezclar con nada.
+- **Por qué:** en el Xeon, con α=4, β=2, γ=0.4, p=0.01 y 30 instancias (2 por familia), a 5 s
+  supera al antiguo a 30 s por +0.418 ± 0.090 pp. Sin reparación lo iguala a los 5 s
+  (+0.030 ± 0.014). Esa medición usó el binario `.fill`, no el del paper. A 3 s, 2 de 30
+  quedaron sin solución (el solver imprime 0): el barrido los trata como fallo.
+- **Prueba en amd1 (job 80), 200 pares:** entre dos pasadas cambia el 6.0 %, sesgo −0.0001 pp,
+  sd 0.033, máx 0.29 (el antiguo a 30 s: 1.0 %). Contra el antiguo a 30 s en amd1: +0.283 pp.
+- **`tolerance`:** el barrido usa 0.0116. Con γ=0.4 vs γ=0.3 en 100 instancias la sd pareada
+  es 0.298 pp, o sea 0.0077 a N=1500. Se decide con el barrido completo, antes de los replays.
+
 Estado al 2026-12-22, 00:17 UTC. Todo está en la rama `claude/cluster-probe`; `main`
 sigue en `d9f2277`.
 
