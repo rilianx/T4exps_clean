@@ -1348,6 +1348,20 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
 
 ## Etapa 4 — Cluster amd1 (en curso)
 
+### Barrido del BSG con reparación y replays (2026-12-22)
+
+**Referencia (job 80, 14 × 1500, 0 fallos): `(4.0, 2.0, 0.4, 0.01)`**, 96.1752 %. La misma
+que en el Xeon. Comparaciones bajo 3 SE: β=4 vs β=2 −0.0003 pp (0.0 SE), p=0.02 vs p=0.01
+−0.0129 (−1.7), γ=0.4 vs γ=0.3 +0.0141 (+1.9), β=2 vs β=1 +0.0160 (+2.1), α=8 vs α=4
+−0.0222 (−2.6), β=1 vs β=0.5 +0.0205 (+2.7).
+
+**`tolerance = 0.008`** (aprobada por Ignacio antes de los replays): sd pareada mediana de las
+13 comparaciones 0.311 pp / √1500. La referencia es la misma con cualquier valor bajo 0.0141.
+
+**Replays:** `runs/amd1_replay.sbatch`, base y LUCB, órdenes 1–16, `confidence=0.98`. Además
+de los aciertos exactos se informa la pérdida en pp de cada respuesta frente a la referencia,
+medida en las 1500 instancias: con β=2 y β=4 empatados, el acierto exacto solo no alcanza.
+
 ### Cambio de solver y de tiempo (2026-12-21, decisión de Ignacio)
 
 **Reemplaza al barrido del job 79**, cancelado con 5655 de ~21 000 pares (quedan en

@@ -27,7 +27,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "runs"))
 from t4exps import Engine, order_instances
 from t4exps.runner import Runner
-from amd1_sweep import EVALS, OUT, RESULT, T, Solver, banner, load, make_command, theta_of
+from amd1_sweep import EVALS, OUT, RESULT, T, Solver, banner, instances, load, make_command, theta_of
 from stage3_full import BIN, make_experiment
 
 REPLAY, LOGS = OUT / "replay_evals.csv", OUT / "logs"
@@ -136,7 +136,15 @@ def run(a):
             for c, b in waiting.items(): c.send({x: table[x] for x in b})
             waiting, since = {}, None
     if failed: sys.exit(f"FALLARON: {failed}")
+    # Para la perdida en pp: cada respuesta, medida en todas las instancias
+    outs = {theta_of_output(json.loads(f.read_text())["output"]) for f in OUT.glob("replay_*_o*.json")}
+    pairs = [(th, pi) for th in sorted(outs) for pi in instances() if (th, pi) not in table]
+    print(f"completando {len(pairs)} pares de {len(outs)} respuestas", flush=True)
+    sol.run(command, pairs)
     report(a)
+
+
+def theta_of_output(out): return ";".join(f"{k}={v}" for k, v in zip("abgp", out))
 
 
 def pbin(ps, k):
@@ -149,6 +157,14 @@ def pbin(ps, k):
 def report(a):
     ref = json.loads(RESULT.read_text())["output"]
     print(f"\nREFERENCIA amd1: {tuple(ref)}")
+    table, inst, means = {**load(REPLAY), **load(EVALS)}, instances(), {}
+    def loss(out):
+        """pp que pierde la respuesta frente a la referencia en las 1500; nan si faltan pares."""
+        for th in map(theta_of_output, (ref, out)):
+            if th not in means:
+                v = [table.get((th, pi), math.nan) for pi in inst]
+                means[th] = sum(v) / len(v)
+        return means[theta_of_output(ref)] - means[theta_of_output(out)]
     by = {}
     for arm in ARMS:
         R = by[arm] = {o: json.loads(result_path(arm, o).read_text()) for o in range(1, 17) if result_path(arm, o).exists()}
@@ -159,11 +175,14 @@ def report(a):
         print(f"{arm:<5} {ok}/{n} correctas  IC95 [{max(0, c-h):.2f}, {min(1, c+h):.2f}]  esperadas {sum(ps):.2f}  "
               f"P(X<=obs)={pbin(ps, ok):.4f}  ejecuciones: mediana {statistics.median(runs):.0f}, "
               f"{min(runs)}-{max(runs)}  speedup mediano {statistics.median(r['speedup'] for r in R.values()):.2f}x")
-    print(f"\n{'orden':>5}" + "".join(f"{x:>34}" for x in by))
+        ls = [loss(r["output"]) for r in R.values()]
+        print(f"      perdida: media {statistics.fmean(ls):.4f} pp, maxima {max(ls):.4f} pp, "
+              f"dentro de tolerance {sum(x <= a.tolerance for x in ls)}/{n}")
+    print(f"\n{'orden':>5}" + "".join(f"{x:>42}" for x in by))
     for o in range(1, 17):
-        cells = [f"{by[x][o]['runs']:>7} {'ok ' if by[x][o]['output'] == ref else 'MAL'} {str(tuple(by[x][o]['output'])):>21}"
+        cells = [f"{by[x][o]['runs']:>7} {'ok ' if by[x][o]['output'] == ref else 'MAL'} {str(tuple(by[x][o]['output'])):>21} {loss(by[x][o]['output']):+.4f}"
                  if o in by[x] else "-" for x in by]
-        print(f"{o:>5}" + "".join(f"{x:>34}" for x in cells))
+        print(f"{o:>5}" + "".join(f"{x:>42}" for x in cells))
 
 
 def status(a):
@@ -188,6 +207,6 @@ if __name__ == "__main__":
     p.add_argument("--patience", type=float, default=60, help="segundos de espera antes de pausar a las que calculan")
     p.add_argument("--batch", type=int, default=15)
     p.add_argument("--confidence", type=float, default=0.98)
-    p.add_argument("--tolerance", type=float, default=0.0116)
+    p.add_argument("--tolerance", type=float, default=0.008)
     a = p.parse_args()
     {"run": run, "status": status, "report": report}[a.mode](a)
