@@ -1348,6 +1348,31 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
 
 ## Etapa 4 — Cluster amd1 (en curso)
 
+### Resultado de los replays: LUCB tampoco cumple el 98 % (2026-12-22)
+
+Job 81, 32/32 réplicas, 5.2 h, 0 fallos del solver. Órdenes 1–16, `confidence=0.98`,
+`tolerance=0.008`, referencia `(4.0, 2.0, 0.4, 0.01)`. Datos en `runs/amd1_repair_t5/`.
+
+| | base | LUCB |
+|---|---:|---:|
+| aciertos exactos | 10/16, IC95 [0.39, 0.82] | 14/16, IC95 [0.64, 0.97] |
+| esperados (Σ L) y P(X ≤ obs) | 15.72, 2e-7 | 15.74, 0.027 |
+| respuestas con pérdida ≤ tolerance | 13/16 (P = 0.0025) | 14/16 (P = 0.027) |
+| pérdida media / máxima (pp) | 0.0075 / 0.047 | 0.0121 / 0.097 |
+| ejecuciones, mediana (rango) | 7462 (2520–20 955) | 16 605 (3585–25 875) |
+| speedup mediano | 2.81× | 1.26× |
+
+- **Pareado por orden:** LUCB acierta donde la base falla en 4 órdenes (3, 8, 9, 10) y nunca
+  al revés (McNemar exacta, p = 0.125). Cuesta más en 14 de 16 (signos, p = 0.004), con razón
+  mediana 1.62×. En 2 órdenes (10 y 12) supera las 21 000 de la secuencial.
+- **Fallos de la base:** `(4, 4, 0.4)` en 3, 10 y 16 (pérdida 0.004 ± 0.008, empate);
+  `(4, 2, 0.3)` en 8 (0.014 ± 0.007); `(4, 4, 0.2)` en 7 y 9 (0.047 ± 0.008), que son sus dos
+  corridas más cortas.
+- **Fallos de LUCB:** `(8, 2, 0.1)` en 7 (su corrida más corta) y 16, los dos con la mayor
+  pérdida de todas (0.097 ± 0.008).
+- **D5 sigue abierto.** La sobreconfianza de la base se repite con otro solver, otra CPU y otro
+  tiempo. LUCB la reduce, pero no la elimina, y se lleva casi todo el speedup.
+
 ### Barrido del BSG con reparación y replays (2026-12-22)
 
 **Referencia (job 80, 14 × 1500, 0 fallos): `(4.0, 2.0, 0.4, 0.01)`**, 96.1752 %. La misma
