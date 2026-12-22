@@ -1348,6 +1348,26 @@ pasan en el nuevo. Suite: 45 passed, 2 xfailed.
 
 ## Etapa 4 — Cluster amd1 (en curso)
 
+### D6: `paired` se sesga con profundidades desiguales (2026-12-22)
+
+Es D2 sin terminar de arreglar. `PairedEstimatorK3` promedia el nivel de cada estrategia sobre
+las instancias que ella tiene. Si una lleva 15 y otra 900, la dificultad de esas 15 entra en el
+nivel de la primera, y el error declarado no lo incluye. `runs/calib_depth.py`: 18 estrategias
+completas de amd1, 60 órdenes, contra el posterior exacto del mismo modelo
+(`runs/estimator_exact.py`).
+
+| evaluaciones por estrategia | sd de z, `paired` | sd de z, exacto | equivocadas con ≥ 98 %, `paired` / exacto |
+|---|---:|---:|---:|
+| todas a 60 | 0.98 | 0.98 | 0.0 % / 0.0 % |
+| todas a 300 | 0.90 | 0.90 | 0.1 % / 0.1 % |
+| 4 a 600, resto a 15–45 | **1.69** | 0.99 | **5.3 %** / 1.0 % |
+| 2 a 900, 2 a 600, resto a 15–90 | **1.58** | 1.00 | 1.8 % / 0.7 % |
+| mitad a 600, mitad a 30 | **1.48** | 0.99 | **3.3 %** / 1.1 % |
+
+Las corridas falladas paran así: LUCB en el orden 7 con 945, 930, 600 y 585 en cuatro
+estrategias con α=8, y a lo más 15 en la rival α=4. **Falta probar** que con el exacto el motor
+completo cumpla el 98 %: hay que correr los replays, porque cambia la trayectoria.
+
 ### Resultado de los replays: LUCB tampoco cumple el 98 % (2026-12-22)
 
 Job 81, 32/32 réplicas, 5.2 h, 0 fallos del solver. Órdenes 1–16, `confidence=0.98`,
