@@ -26,12 +26,17 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "runs"))
 from t4exps import Engine, order_instances
+from t4exps.estimators import ESTIMATORS
 from t4exps.runner import Runner
 from amd1_sweep import EVALS, OUT, RESULT, T, Solver, banner, instances, load, make_command, theta_of
+from estimator_exact import Exact
 from stage3_full import BIN, make_experiment
 
 REPLAY, LOGS = OUT / "replay_evals.csv", OUT / "logs"
-ARMS = {"base": "impact", "lucb": "lucb"}
+# brazo -> (selection, estimator).  Los "x" usan el posterior exacto (D6 en PLAN.md)
+ARMS = {"base": ("impact", "paired"), "lucb": ("lucb", "paired"),
+        "basex": ("impact", "exact"), "lucbx": ("lucb", "exact")}
+ESTIMATORS["exact"] = Exact
 
 
 def result_path(arm, o): return OUT / f"replay_{arm}_o{o}.json"
@@ -69,8 +74,8 @@ def replica(a, arm, o, table, conn):
         pool = [l.strip() for l in open(ROOT / "runs" / "instances_abs.txt") if l.strip()]
         inst = order_instances(pool, "stratified", seed=o)
         # Misma configuracion que calauto y lucb en el Xeon, salvo batch
-        cfg = dict(estimator="paired", honest_likelihood=True, impute_missing=True, impact_on="auto",
-                   selection=ARMS[arm], confidence=a.confidence, tolerance=a.tolerance,
+        cfg = dict(estimator=ARMS[arm][1], honest_likelihood=True, impute_missing=True, impact_on="auto",
+                   selection=ARMS[arm][0], confidence=a.confidence, tolerance=a.tolerance,
                    nsims=400, nruns=15, batch=a.batch, seed=100 + o)
         eng = Engine(make_experiment(T), inst, instance_order="file", verbose=True, **cfg)
         eng.runner = AskRunner(inst, table, conn)

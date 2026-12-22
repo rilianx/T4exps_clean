@@ -3,11 +3,12 @@ import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import numpy as np
-from t4exps.estimators import PairedEstimatorK3, Draws
+from t4exps.estimators import Draws, IndependentEstimator, PairedEstimatorK3
 class Exact(PairedEstimatorK3):
     """Posterior exacto de y = mu_s + b_j + e, mu plano, b~N(0,s_b2). Varianzas: ANOVA con ajuste iterado."""
     def draws(self, evals, n, nsims, rng):
         keys=list(evals); m=len(keys); X=np.full((m,n),np.nan)
+        if m<2 or min(map(len,evals.values()))<2: return IndependentEstimator().draws(evals,n,nsims,rng)   # igual que paired
         for i,k in enumerate(keys): X[i,:len(evals[k])]=evals[k]
         O=np.isfinite(X); Y=np.where(O,X,0.); k=O.sum(0); c=O.sum(1); J=k>0
         # minimos cuadrados de dos vias: la diferencia real con "paired"
