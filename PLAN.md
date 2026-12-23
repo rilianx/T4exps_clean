@@ -1383,8 +1383,10 @@ La base exacta no ahorra: gasta 1.44x lo de la carrera z = 3 (mediana pareada; 1
 **No se cumple el criterio: T4exps se cierra como algoritmo.** Límites: un problema, una grilla, 15 núcleos y costo medido
 en ejecuciones. No se probó con muchos núcleos, donde especular podría ahorrar tiempo de reloj.
 
-**Pendiente:** `estimator="paired"` sigue siendo el valor por defecto del paquete y tiene el sesgo de D6. El exacto está
-solo en `runs/estimator_exact.py`.
+**Paquete 0.4.0:** `estimator="paired"` es ahora el posterior exacto (`PairedEstimatorExact`); el anterior queda como
+`"paired_k3"`. Los replays del job 82 usaron `runs/estimator_exact.py`, el mismo modelo con otra implementación: con igual
+semilla los sorteos no coinciden bit a bit. Los scripts de `runs/` anteriores a 0.4 que piden `"paired"` toman ahora el
+nuevo; para repetir esos resultados hay que usar `"paired_k3"` o el commit de entonces.
 
 ### D6: `paired` se sesga con profundidades desiguales (2026-12-22)
 

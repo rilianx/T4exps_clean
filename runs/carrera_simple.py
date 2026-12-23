@@ -1,10 +1,10 @@
-import sys,csv,collections,numpy as np,json
+import sys,csv,gzip,collections,numpy as np,json
 from pathlib import Path
 R=str(Path(__file__).resolve().parents[1])+"/"; sys.path[:0]=[R]
 from t4exps import order_instances
 Y=collections.defaultdict(dict)
 for f in("exact_evals.csv","replay_evals.csv"):
-    for r in csv.DictReader(open(R+"../amd1_repair_t5/"+f)):
+    for r in csv.DictReader(gzip.open(R+"runs/data_amd1_repair_t5/"+f+".gz","rt")):
         if r["status"]=="ok": Y[r["theta"]].setdefault(r["instance"],float(r["value"]))
 P=[l.strip() for l in open(R+"runs/instances_abs.txt") if l.strip()]
 G=[("a",[0.,1.,2.,4.,8.]),("b",[.5,1.,2.,4.]),("g",[.1,.2,.3,.4]),("p",[.01,.02,.03,.04])]

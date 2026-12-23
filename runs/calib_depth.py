@@ -1,10 +1,10 @@
 """Calibracion de `paired` y del posterior exacto con profundidades desiguales, sobre puntajes reales."""
-import sys,csv,collections,numpy as np; from pathlib import Path
+import sys,csv,gzip,collections,numpy as np; from pathlib import Path
 R=str(Path(__file__).resolve().parents[1])+"/"; sys.path[:0]=[R,R+"runs"]
 from estimator_exact import Exact; from t4exps.estimators import PairedEstimatorK3; from t4exps import order_instances
 Y=collections.defaultdict(dict)
 for f in("exact_evals.csv","replay_evals.csv"):
-    for r in csv.DictReader(open(R+"../amd1_repair_t5/"+f)):
+    for r in csv.DictReader(gzip.open(R+"runs/data_amd1_repair_t5/"+f+".gz","rt")):
         if r["status"]=="ok": Y[r["theta"]].setdefault(r["instance"],float(r["value"]))
 P=[l.strip() for l in open(R+"runs/instances_abs.txt") if l.strip()]; F=sorted(t for t in Y if len(Y[t])==1500); print(len(F),"estrategias completas")
 def test(name,depth,reps=60):

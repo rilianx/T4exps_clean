@@ -2,6 +2,15 @@
 
 **Algorithm experiments with incremental speculative execution.**
 
+> **Status (December 2026): finished, not under active development.**
+> Version 0.4 fixes the estimator that made reported likelihoods overconfident. On our
+> benchmark (BSG on BR1–BR15, 14 configurations × 1500 instances, 15 cores) a plain paired
+> race — compare two strategies on the same instances, add 30 at a time, stop at 3 standard
+> errors — was cheaper: median 10 275 executions with 15/16 correct answers, against 15 375
+> with 16/16 for T4exps. If executions are what you want to save, start with a race
+> (`runs/carrera_simple.py`). Not tested: many more cores, where speculation could save
+> wall-clock time. Details in [PLAN.md](PLAN.md), in Spanish.
+
 You write your experiment as a Python function made of pairwise comparisons.
 T4exps runs it *speculatively*: it evaluates a fraction of the instances,
 predicts the winner of each comparison, and reports a provisional answer with a
@@ -30,7 +39,7 @@ For the tests and the figure scripts:
 
 ```bash
 pip install -r requirements-dev.txt
-python -m pytest tests -q          # 45 tests + 2 expected failures (legacy estimator), ~35 s
+python -m pytest tests -q          # 61 tests + 2 expected failures (legacy estimator), ~1 min
 ```
 
 ---
@@ -127,7 +136,7 @@ Passed as keyword arguments to `experiment_execution`.
 
 | option | default | what it does |
 |---|---|---|
-| `estimator` | `"paired"` | `"paired"` cancels instance difficulty between strategies (levels from the shared instance block, residual variance by two-way ANOVA); `"independent"` is the classic per-strategy model; `"paired_legacy"` is the pre-0.2 paired model, kept to reproduce the ablation in [PLAN.md](PLAN.md). See [NOTES.md](NOTES.md). |
+| `estimator` | `"paired"` | `"paired"` cancels instance difficulty between strategies (exact posterior of the additive model, since 0.4); `"independent"` is the classic per-strategy model; `"paired_k3"` is the 0.2–0.3 default and `"paired_legacy"` the pre-0.2 model, both overconfident and kept to reproduce the ablation in [PLAN.md](PLAN.md). See [NOTES.md](NOTES.md). |
 | `honest_likelihood` | `True` | A simulation that aborts counts as *not reproducing the output*. With `False` (pre-0.2 behaviour) aborted simulations are dropped, which conditions the likelihood on agreement — 1/1 reads as 100 %. |
 | `impact_on` | `"auto"` | How the next strategy to evaluate is chosen. `"output"` measures a strategy's impact on the likelihood of the *output* (what the stopping rule certifies); `"prefix"` on the believed prefix of decisions (pre-0.3); `"auto"` uses output once the likelihood is informative (≥ 0.05) and prefix before — on BR: 10/10 correct, 12 % fewer executions than prefix, no blind stretches. |
 | `impute_missing` | `True` | A simulation that reaches a strategy without data draws its total from a prior over the known strategies instead of aborting, so unexplored branches count as uncertainty and the impact heuristic can point at them. `False` reproduces the pre-0.2 behaviour. |
@@ -245,6 +254,22 @@ experiment_execution(
 - Engine overhead grows with the number of strategies. On very fast solvers the
   machinery can cost more than it saves; measure before trusting the speed-up.
 
+### Overconfident likelihood, fixed in 0.4 (December 2026)
+
+Versions 0.2–0.3 averaged each strategy over the instances *it* had. With 15 evaluations
+against 900, the difficulty of those 15 leaked into its level and the reported spread ignored
+it: the real error was 1.5–1.7 times the reported one. `"paired"` now estimates levels and
+instance effects jointly (`tests/test_depth_calibration.py`). Same 16 instance orders, same
+seeds, `confidence=0.98`:
+
+| | 0.3 (`"paired_k3"`) | 0.4 (`"paired"`) |
+|---|---|---|
+| correct answers | 10/16 | **16/16** (95 % interval [0.81, 1.00]) |
+| median executions (sequential: 21 000) | 7462 | 15 375 |
+
+Much of the earlier speed-up came from stopping too soon. **The speed-up and calibration
+figures in the 0.2–0.3 sections below were measured with the old estimator.**
+
 ### Defects found and fixed in 0.2 (measured on BSG_CLP / BR1–BR15, September 2026)
 
 Found while running the plan in [PLAN.md](PLAN.md). All four are fixed in the
@@ -308,8 +333,8 @@ different wrong outputs. The mechanism is direct: at a high threshold the engine
 stops once its prefix looks unambiguous, and a misleading prefix looks cleaner than a
 representative one. Treat an unusually large speed-up as a reason to verify, not to
 celebrate. `estimator="paired_t"`, which draws `tau²` from its inverse-χ² posterior
-instead of plugging it in, is the candidate fix under measurement; expect it to cost
-more executions.
+instead of plugging it in, was the candidate fix at the time; the cause turned out to be the one
+fixed in 0.4.
 
 ---
 
@@ -323,7 +348,7 @@ t4exps/
   engine.py       the incremental speculative execution loop
   utils.py        sequential baseline, instance ordering, cartesian_product
 examples/         dummy solver, factorial design, calibration, figures, BSG
-tests/            45 tests + 2 strict xfails documenting the legacy estimator's defects
+tests/            61 tests + 2 strict xfails documenting the legacy estimator's defects
 figures/          PDF + PNG, regenerate with examples/make_figures.py
 runs/             BSG campaign: per-evaluation CSVs, the 21 745-row matrix used as
                   oracle, replay/ablation/variability tooling, status & close scripts

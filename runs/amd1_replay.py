@@ -34,7 +34,7 @@ from stage3_full import BIN, make_experiment
 
 REPLAY, LOGS = OUT / "replay_evals.csv", OUT / "logs"
 # brazo -> (selection, estimator).  Los "x" usan el posterior exacto (D6 en PLAN.md)
-ARMS = {"base": ("impact", "paired"), "lucb": ("lucb", "paired"),
+ARMS = {"base": ("impact", "paired_k3"), "lucb": ("lucb", "paired_k3"),
         "basex": ("impact", "exact"), "lucbx": ("lucb", "exact")}
 ESTIMATORS["exact"] = Exact
 

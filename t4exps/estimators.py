@@ -16,8 +16,8 @@ most of the observed spread is instance difficulty, not strategy noise.  Model:
 
     E_s(pi) = mu_s + b_pi + eps,      eps ~ N(0, tau^2)
 
-The instance effects b_pi are estimated once, pooled across all strategies,
-and -- crucially -- a simulation draw uses the SAME b_pi for every strategy.
+Levels and instance effects are estimated jointly and a simulation draw uses the
+SAME b_pi for every strategy.
 The instance effect therefore cancels in any comparison, and the variance that
 actually drives the decision collapses from Var(E) to tau^2.  In practice this
 is the difference between deciding a comparison after 60 instances and after
@@ -349,10 +349,60 @@ class PairedEstimatorB(PairedEstimatorK3):
     sample_instance_effects = True
 
 
-PairedEstimator = PairedEstimatorK3          # the default "paired"
+class PairedEstimatorExact(PairedEstimatorLegacy):
+    """The paired estimator (default since 0.4).  Exact posterior of the model
+
+        y_sj = mu_s + b_j + e,   mu flat,   b_j ~ N(0, s_b2),   e ~ N(0, s_e2)
+
+    given the variances, which come from the two-way least-squares fit.  Levels
+    and instance effects are estimated *jointly*.  K3 averages each strategy over
+    the instances it happens to have, so with 15 evaluations against 900 the
+    difficulty of those 15 leaks into its level and the reported spread ignores
+    it: real error / reported spread is 1.5-1.7 there, 1.0 here (PLAN.md, D6)."""
+    name = "paired"
+
+    def draws(self, evals, n_instances, nsims, rng) -> Draws:
+        keys = list(evals); n, m = n_instances, len(keys)
+        if m < 2 or min(len(v) for v in evals.values()) < 2:
+            return IndependentEstimator().draws(evals, n, nsims, rng)
+        seen = max(len(v) for v in evals.values())
+        W, Y = np.zeros((m, n)), np.zeros((m, n))        # observed?, value
+        for i, kk in enumerate(keys):
+            c = len(evals[kk]); W[i, :c] = 1.0; Y[i, :c] = evals[kk]
+        shift = float(Y.sum() / W.sum()); Y -= shift * W  # for conditioning
+        count, w, y = W.sum(axis=1), W[:, :seen], Y[:, :seen]
+        k = w.sum(axis=0)
+
+        # two-way least squares: levels a, instance effects b
+        lhs = np.diag(count) - (w / k) @ w.T
+        a = np.linalg.lstsq(lhs, y.sum(axis=1) - (w / k) @ y.sum(axis=0), rcond=None)[0]
+        b = (y - w * a[:, None]).sum(axis=0) / k
+        resid = y - w * (a[:, None] + b)
+        df = max(w.sum() - m - seen + 1, 1.0)
+        s_e2 = max(float((resid ** 2).sum() / df), 1e-12)
+        s_b2 = max(float(b.var(ddof=1)) - s_e2 * float(np.mean(1.0 / k)), 1e-12)
+        s_e2 = max(s_e2, 1e-8 * s_b2)                     # keeps the solve well posed
+
+        # mu | y, with b integrated out; then b | mu, y
+        g = s_b2 / (s_e2 + k * s_b2)
+        L = np.linalg.cholesky(np.diag(count) - (w * g) @ w.T)
+        rhs = y.sum(axis=1) - (w * g) @ y.sum(axis=0)
+        mean = np.linalg.solve(L.T, np.linalg.solve(L, rhs))
+        mu = mean[:, None] + np.sqrt(s_e2) * np.linalg.solve(L.T, rng.standard_normal((m, nsims)))
+        effects = np.sqrt(s_b2) * rng.standard_normal((n, nsims))         # unseen instances
+        effects[:seen] = (g[:, None] * (y.sum(axis=0)[:, None] - w.T @ mu)
+                          + np.sqrt(g * s_e2)[:, None] * rng.standard_normal((seen, nsims)))
+
+        rem = n - count
+        noise = np.sqrt(s_e2 * rem)[:, None] * rng.standard_normal((m, nsims))
+        sums = Y.sum(axis=1)[:, None] + mu * rem[:, None] + (1.0 - W) @ effects + noise
+        return Draws(keys, sums + shift * n)
+
+
+PairedEstimator = PairedEstimatorExact       # the default "paired"
 
 ESTIMATORS = {
-    "paired": PairedEstimatorK3,
+    "paired": PairedEstimatorExact,
     "paired_k3": PairedEstimatorK3,
     "paired_t": PairedEstimatorT,
     "paired_b": PairedEstimatorB,

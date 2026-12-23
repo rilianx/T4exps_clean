@@ -1,6 +1,6 @@
 import json,math
 src=open(__file__.replace("cierre.py","carrera_simple.py")).read().split('ORD={o:')[0]; exec(src)
-D=R+"../amd1_repair_t5/"; ORD={o:order_instances(P,"stratified",seed=o) for o in range(1,201)}
+D=R+"runs/data_amd1_repair_t5/"; ORD={o:order_instances(P,"stratified",seed=o) for o in range(1,201)}
 B={a:[json.load(open(D+f"replay_{a}_o{o}.json")) for o in range(1,17)] for a in("base","lucb","basex","lucbx")}
 def sign(w,n): k=min(w,n-w); return min(1,2*sum(math.comb(n,i) for i in range(k+1))/2**n)
 bx=np.array([r["runs"] for r in B["basex"]])
